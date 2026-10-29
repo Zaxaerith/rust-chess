@@ -1276,7 +1276,7 @@ impl App {
             self.repertoire_move(m.clone());
         }
     }
-    pub(crate) fn repertoire_view(&self, v: &mut crate::render::ViewState) {
+    pub(crate) fn repertoire_view(&self, v: &mut crate::ui_model::ViewState) {
         if self.screen != Screen::Repertoire {
             return;
         }

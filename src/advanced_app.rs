@@ -3,7 +3,7 @@ use crate::{
     App, Instant, Key, Screen,
     annotated_game::{self, AnnotatedGame},
     records_ui,
-    render::UiAction,
+    ui_model::UiAction,
 };
 use std::path::Path;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

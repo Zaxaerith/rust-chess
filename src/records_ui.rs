@@ -3,8 +3,8 @@ use crate::{
     assets::{fill_rect, fill_rect_alpha},
     font::TextRenderer,
     i18n::Language,
-    render::{UiAction, ViewState},
     theme::Palette,
+    ui_model::{UiAction, ViewState},
 };
 
 #[derive(Clone, Copy, Debug)]
@@ -287,17 +287,6 @@ pub fn record_action(action: UiAction) -> Option<Action> {
         Some(action)
     } else {
         None
-    }
-}
-pub struct CharacterInput(pub std::sync::Arc<std::sync::Mutex<Vec<char>>>);
-impl minifb::InputCallback for CharacterInput {
-    fn add_char(&mut self, c: u32) {
-        if let Some(c) = char::from_u32(c)
-            && let Ok(mut queue) = self.0.lock()
-            && queue.len() < 512
-        {
-            queue.push(c);
-        }
     }
 }
 

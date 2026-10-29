@@ -761,7 +761,7 @@ impl App {
             self.workspace_play(m);
         }
     }
-    pub(crate) fn workspace_view(&self, v: &mut crate::render::ViewState) {
+    pub(crate) fn workspace_view(&self, v: &mut crate::ui_model::ViewState) {
         if self.screen != Screen::PositionWorkspace {
             return;
         }

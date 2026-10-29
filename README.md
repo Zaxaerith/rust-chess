@@ -2,9 +2,19 @@
 
 [简体中文](README_ZH.md)
 
-> Local development candidate: **v0.2.9 Position Editor & Analysis Workspace** (unpublished). See [validation report](RELEASE_CANDIDATE_v0.2.9.md). [v0.2.8](https://github.com/Zaxaerith/rust-chess/releases/tag/v0.2.8) is published.
+> [v0.2.9](https://github.com/Zaxaerith/rust-chess/releases/tag/v0.2.9) is published. This branch develops the unreleased **v0.3.0 GPUI M0–M2 candidate**. See the [implementation and validation record](GPUI_M0_M2_v0.3.0.md).
 
 A local window chess game written in Rust. Supports two-player, human vs AI, 5 AI difficulty levels, move animations, AI thinking pause, opening/ending animations, settings persistence, and multiple VSCode-inspired themes. v0.1.4 adds clock-based game results, clock-aware undo, explicit AI search errors, and regression tests.
+
+## GPUI development candidate
+
+```powershell
+cargo build --release --locked -j 2 --features gpui --bin chess_gpui
+# Start manually; POC does not read or write user settings or archives
+.\target\release\chess_gpui.exe --poc
+```
+
+Omit `--poc` to use the existing settings and autosave. The default `chess_rust` binary retains the minifb frontend. GPUI currently provides home, game and basic settings pages; the full feature list below describes the legacy frontend. See the record above for migration scope and manual checks.
 
 ## Features
 

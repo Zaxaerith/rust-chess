@@ -6,8 +6,138 @@ import tempfile
 import unittest
 import hashlib
 import subprocess
+from unittest.mock import patch
 
 import collect_licenses as licenses
+
+
+class FrontendDependencyTests(unittest.TestCase):
+    def test_british_licence_spelling_is_collected(self):
+        parent = licenses.ROOT / 'target/license-tests'
+        parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=parent) as folder:
+            root = Path(folder)
+            (root / 'LICENCE').write_bytes(b'License scanner fixture.\n')
+            (root / 'README.md').write_bytes(b'Not a license.\n')
+            self.assertEqual([p.name for p in licenses.license_files(root)], ['LICENCE'])
+
+    def test_unresolved_notice_keeps_packaging_gate_closed(self):
+        reviewed = {'name': 'reviewed', 'version': '1', 'review_status': 'verified-original'}
+        pending = {'name': 'seahash', 'version': '4.1.0', 'review_status': 'manual-review-required'}
+        licenses.enforce_review_gate([reviewed])
+        with self.assertRaisesRegex(RuntimeError, 'seahash 4.1.0'):
+            licenses.enforce_review_gate([reviewed, pending])
+
+    def test_optional_frontend_is_enabled_and_walked_without_other_platform_packages(self):
+        graph = {'resolve': {'root': 'app', 'nodes': [
+            {'id': 'app', 'dependencies': ['legacy', 'gpui-kit']},
+            {'id': 'legacy', 'dependencies': ['shared']},
+            {'id': 'gpui-kit', 'dependencies': ['gpui-pre', 'shared']},
+            {'id': 'gpui-pre', 'dependencies': []},
+            {'id': 'shared', 'dependencies': []},
+            {'id': 'other-platform', 'dependencies': []},
+        ]}}
+        with patch.object(licenses.subprocess, 'check_output', return_value=json.dumps(graph).encode()) as cargo:
+            selected = licenses.dependency_closure(licenses.dependency_metadata())
+        args = cargo.call_args.args[0]
+        self.assertIn('--all-features', args)
+        self.assertIn('--locked', args)
+        self.assertIn('--offline', args)
+        self.assertEqual(args[args.index('--filter-platform') + 1], 'x86_64-pc-windows-msvc')
+        self.assertEqual(selected, {'app', 'legacy', 'gpui-kit', 'gpui-pre', 'shared'})
+
+
+class FrontendOriginalTests(unittest.TestCase):
+    def setUp(self):
+        parent = licenses.ROOT / 'target/license-tests'
+        parent.mkdir(parents=True, exist_ok=True)
+        self.temp = tempfile.TemporaryDirectory(dir=parent)
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.folder = self.root / 'crate'
+        self.folder.mkdir()
+        self.commit = 'a' * 40
+        self.checksum = 'b' * 64
+        self.package = {'name': 'gpui-kit', 'version': '0.8.1', 'license': 'Apache-2.0'}
+        (self.root / 'Cargo.lock').write_text(
+            '[[package]]\nname = "gpui-kit"\nversion = "0.8.1"\n'
+            'source = "registry+https://github.com/rust-lang/crates.io-index"\n'
+            f'checksum = "{self.checksum}"\n', encoding='utf-8')
+        (self.folder / '.cargo_vcs_info.json').write_text(
+            json.dumps({'git': {'sha1': self.commit}}), encoding='utf-8')
+        upstream = self.root / 'LICENSES/upstream'
+        upstream.mkdir(parents=True)
+        self.original = upstream / 'fixture-LICENSE-APACHE'
+        data = b'License verifier test fixture; not an upstream license.\n'
+        self.original.write_bytes(data)
+        self.proof = {'schema_version': 1, 'packages': [{
+            **self.package,
+            'crate_checksum_sha256': self.checksum,
+            'crate_vcs_commit': self.commit,
+            'manifest_source_url': f'https://github.com/longbridge/gpui-kit/blob/{self.commit}/crates/kit/Cargo.toml',
+            'files': [{
+                'file': self.original.name,
+                'source_url': f'https://github.com/longbridge/gpui-kit/blob/{self.commit}/LICENSE-APACHE',
+                'file_sha256': hashlib.sha256(data).hexdigest(),
+                'git_blob_sha1': hashlib.sha1(b'blob ' + str(len(data)).encode() + b'\0' + data).hexdigest(),
+            }],
+        }]}
+
+    def verify(self):
+        data = json.dumps(self.proof).encode()
+        (self.original.parent / 'gpui-frontend-provenance.json').write_bytes(data)
+        with patch.object(licenses, 'FRONTEND_PROVENANCE_SHA256', hashlib.sha256(data).hexdigest()):
+            return licenses.verified_frontend_sources(self.package, self.folder, self.root)
+
+    def test_pinned_original_matches_and_modified_bytes_fail(self):
+        sources, entry = self.verify()
+        self.assertEqual(sources[0], self.original)
+        self.assertEqual(entry['crate_vcs_commit'], self.commit)
+        self.original.write_bytes(self.original.read_bytes().replace(b'\n', b'\r\n'))
+        with self.assertRaises(RuntimeError):
+            self.verify()
+
+    def test_wrong_crate_or_unpinned_source_fails(self):
+        entry = self.proof['packages'][0]
+        original = json.dumps(self.proof)
+        for field, value in [('crate_checksum_sha256', 'c' * 64),
+                             ('crate_vcs_commit', 'd' * 40),
+                             ('license', 'MIT')]:
+            with self.subTest(field=field):
+                self.proof = json.loads(original)
+                self.proof['packages'][0][field] = value
+                with self.assertRaises(RuntimeError):
+                    self.verify()
+        self.proof = json.loads(original)
+        self.proof['packages'][0]['files'][0]['source_url'] = 'https://github.com/longbridge/gpui-kit/blob/main/LICENSE-APACHE'
+        with self.assertRaises(RuntimeError):
+            self.verify()
+
+    def test_license_only_successor_requires_unchanged_published_source(self):
+        entry = self.proof['packages'][0]
+        successor = 'c' * 40
+        entry['historical_license_commit'] = successor
+        evidence = self.original.parent / 'fixture-license-commit.json'
+        body = {'sha': successor, 'parents': [{'sha': self.commit}],
+                'files': [{'filename': 'LICENSE', 'status': 'added'}]}
+
+        def write_evidence():
+            data = json.dumps(body).encode()
+            evidence.write_bytes(data)
+            entry['files'] = entry['files'][:1] + [{
+                'file': evidence.name,
+                'source_url': f'https://api.github.com/repos/author/repo/commits/{successor}',
+                'source_commit': successor,
+                'file_sha256': hashlib.sha256(data).hexdigest(),
+                'git_blob_sha1': hashlib.sha1(b'blob ' + str(len(data)).encode() + b'\0' + data).hexdigest(),
+            }]
+
+        write_evidence()
+        self.verify()
+        body['files'].append({'filename': 'src/lib.rs', 'status': 'modified'})
+        write_evidence()
+        with self.assertRaisesRegex(RuntimeError, 'published source unchanged'):
+            self.verify()
 
 
 class HistoricalLicenseTests(unittest.TestCase):
@@ -95,7 +225,9 @@ class LicenseCheckoutTests(unittest.TestCase):
 
     def test_all_third_party_files_disable_git_text_conversion(self):
         files = [p.relative_to(licenses.ROOT).as_posix() for p in (licenses.ROOT / 'LICENSES').rglob('*') if p.is_file()]
-        output = subprocess.check_output(['git', 'check-attr', 'text', '--', *files], cwd=licenses.ROOT, text=True)
+        # The GPUI graph exceeds Windows' command-line length limit; stdin checks the same complete set.
+        output = subprocess.check_output(['git', 'check-attr', 'text', '--stdin'],
+                                         input='\n'.join(files) + '\n', cwd=licenses.ROOT, text=True)
         self.assertTrue(all(line.endswith(': text: unset') for line in output.splitlines()), output)
 
     def test_windows_autocrlf_checkout_preserves_ab_glyph_license(self):

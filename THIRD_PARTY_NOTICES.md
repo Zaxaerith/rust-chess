@@ -34,6 +34,14 @@
 - 六套棋盘皮肤为本项目自行定义的纯色调色板，未复制 Lichess 的 AGPL 棋盘纹理。
 - 运行时使用 Windows 系统字体渲染拉丁、西里尔及中日韩文字，字体不随项目分发。
 
+## v0.3.0 GPUI 开发候选依赖
+
+- 可选 `gpui` 前端采用 `gpui-kit =0.8.1`，其 GPUI 核心及平台初始化来自同批 `gpui-pre =0.3.10` / `gpui-pre-platform =0.3.10`。Kit 是 Longbridge 的第三方组件库，底层 GPUI 来自 Zed；没有同时链接另一版本的 GPUI 核心，也没有启用 GPUI Fast、WebView 或 JavaScript Shell。
+- GPUI、Kit、Base 与 Component 的代码采用 Apache-2.0。Kit 默认图标包另含 Lucide 的 ISC 声明及其 Feather 衍生图标的 MIT 声明，不能仅以图标包 Cargo 元数据中的 Apache-2.0 替代这些素材许可。收集器保留原始 `LICENSE-LUCIDE`。
+- 新旧前端的 Windows 运行及构建依赖由 `cargo metadata --locked --offline --all-features --filter-platform x86_64-pc-windows-msvc` 的可达图共同收集，共 497 个第三方包，实际版本及原始许可字节见 [依赖索引](LICENSES/dependencies/INDEX.md)。缺少上游原文时仍须核实来源，不自动忽略或仅复制其他项目的 MIT 版权声明。
+- **SeaHash 4.1.0 许可原件仍待人工审查，VerifyOnly 保持阻断。** 精确发布包与对应官方源码均只有 MIT 声明，未取得独立版权/许可原件。标准 MIT 模板仅供参考，不作为验收通过依据。证据及其他补充原件说明见 [GPUI 许可核实记录](LICENSES/upstream/GPUI_LICENSE_REVIEW.md)。当前为本地开发候选，不创建发行包。
+- GPUI 客户端继续复用既有棋子 PNG、品牌 Logo 与 Windows 系统字体；没有引入或分发 Kit 演示项目的字体。
+
 
 v0.1.4 使用 CHA-Solver 判定超时后是否存在合作将死序列；它只参与规则结算，AI 对弈仍由 Pleco 提供。新增组件版权及 MIT 许可全文见 [CHA-Solver](LICENSES/chasolver-MIT.txt) 与 [chess](LICENSES/chess-MIT.txt)。
 

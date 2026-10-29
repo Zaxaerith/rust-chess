@@ -173,6 +173,34 @@ const MENU_GEAR: &[u8] = include_bytes!("../assets/menu-gear.png");
 const MENU_KNIGHT: &[u8] = include_bytes!("../assets/menu-knight.png");
 const MENU_KNIGHT_BUFFER: &[u8] = include_bytes!("../assets/menu-knight-buffer.png");
 
+/// Original transparent PNGs, shared by the native frontend without rasterizing
+/// through the legacy framebuffer or looking up files beside the executable.
+#[cfg(feature = "gpui")]
+pub(crate) fn native_piece_png(style: PieceSet, color: Color, role: Role) -> &'static [u8] {
+    let pieces = match style {
+        PieceSet::Cburnett => CBURNETT_ASSETS,
+        PieceSet::Merida => MERIDA_ASSETS,
+        PieceSet::Chessnut => CHESSNUT_ASSETS,
+        PieceSet::RhosGfx => RHOSGFX_ASSETS,
+        PieceSet::Fantasy => FANTASY_ASSETS,
+    };
+    let offset = if color == Color::White { 0 } else { 6 };
+    let index = match role {
+        Role::Pawn => 0,
+        Role::Knight => 1,
+        Role::Bishop => 2,
+        Role::Rook => 3,
+        Role::Queen => 4,
+        Role::King => 5,
+    };
+    pieces[offset + index].1
+}
+
+#[cfg(feature = "gpui")]
+pub(crate) fn native_brand_pngs() -> [&'static [u8]; 2] {
+    [MENU_GEAR, MENU_KNIGHT]
+}
+
 fn load_piece_set(assets: [(&str, &[u8]); 12]) -> PieceSetImages {
     let mut white = Vec::new();
     let mut black = Vec::new();

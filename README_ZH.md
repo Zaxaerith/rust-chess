@@ -2,11 +2,21 @@
 
 [English](README.md)
 
-> 本地开发候选：**v0.2.9 Position Editor & Analysis Workspace**（未发布），详见[验收报告](RELEASE_CANDIDATE_v0.2.9.md)。[v0.2.8](https://github.com/Zaxaerith/rust-chess/releases/tag/v0.2.8) 已正式发布。
+> [v0.2.9](https://github.com/Zaxaerith/rust-chess/releases/tag/v0.2.9) 已发布。本分支开发尚未发布的 **v0.3.0 GPUI M0–M2 候选**，详见[实现与验收记录](GPUI_M0_M2_v0.3.0.md)。
 
 一个用 Rust 编写的本地窗口国际象棋游戏。支持双人对战、人机对战、5 档 AI
 难度、走棋动画、AI 思考停顿、开局结束动画、设置记忆，以及多套仿 VSCode
 主题。v0.1.4 增加棋钟终局结算、带时间恢复的悔棋、明确的 AI 错误处理及回归测试。
+
+## GPUI 开发候选
+
+```powershell
+cargo build --release --locked -j 2 --features gpui --bin chess_gpui
+# 以下命令供用户人工启动；POC 不读写用户配置或存档
+.\target\release\chess_gpui.exe --poc
+```
+
+移除 `--poc` 使用原有设置与 autosave。默认 `chess_rust` 入口仍运行旧 minifb 前端。GPUI 当前提供首页、对局和基础设置；以下完整功能说明对应旧前端，迁移范围及人工验收项目见上述记录。
 
 ## 功能
 

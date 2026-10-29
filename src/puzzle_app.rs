@@ -554,7 +554,7 @@ impl App {
             self.puzzle_move(mv.clone());
         }
     }
-    pub(crate) fn puzzle_view(&self, v: &mut crate::render::ViewState) {
+    pub(crate) fn puzzle_view(&self, v: &mut crate::ui_model::ViewState) {
         if self.screen != Screen::Puzzle {
             return;
         }

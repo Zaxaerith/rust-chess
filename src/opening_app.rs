@@ -512,7 +512,7 @@ impl App {
         self.records.replay_return = Screen::Opening;
         Ok(())
     }
-    pub(crate) fn opening_view(&self, v: &mut crate::render::ViewState) {
+    pub(crate) fn opening_view(&self, v: &mut crate::ui_model::ViewState) {
         if self.screen != Screen::Opening {
             return;
         }

@@ -9,8 +9,8 @@ use crate::preferences::{
     AccessPolicy, AutoPromotion, AutoThreefold, CastlingMethod, ClockPosition, ClockTenths,
     DragTarget, PieceNotation, ZenMode, parse_bool,
 };
-use crate::render::Settings;
 use crate::theme::{BoardStyle, Theme};
+use crate::ui_model::Settings;
 
 pub fn settings_path() -> PathBuf {
     let dir = std::env::current_exe()

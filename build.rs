@@ -5,20 +5,37 @@ fn main() {
     let manifest_dir = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").unwrap());
     let out_dir = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     let resource_file = manifest_dir.join("assets").join("windows-resource.rc");
-    let resource_object = out_dir.join("windows-resource.o");
+    let msvc = env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc");
+    let resource_object = out_dir.join(if msvc {
+        "windows-resource.res"
+    } else {
+        "windows-resource.o"
+    });
     let windres = env::var_os("WINDRES").unwrap_or_else(|| "windres".into());
 
+    // MSVC merges .res inputs with GPUI's existing application manifest. A
+    // windres COFF .rsrc object would instead shadow that resource directory.
     let status = Command::new(&windres)
         .arg("--input")
         .arg(&resource_file)
         .arg("--output")
         .arg(&resource_object)
-        .arg("--output-format=coff")
+        .arg(if msvc {
+            "--output-format=res"
+        } else {
+            "--output-format=coff"
+        })
         .status()
         .unwrap_or_else(|error| panic!("failed to run {:?}: {error}", windres));
 
     assert!(status.success(), "windres failed with status {status}");
     println!("cargo:rustc-link-arg={}", resource_object.display());
+    if msvc && env::var_os("CARGO_FEATURE_GPUI").is_some() {
+        // GPUI 0.3.10 already supplies RT_MANIFEST #1, including Common Controls
+        // v6 and PerMonitorV2. Keep that single manifest; do not generate another.
+        println!("cargo:rustc-link-arg-bin=chess_gpui=/MANIFEST:NO");
+    }
+    println!("cargo:rerun-if-env-changed=WINDRES");
     println!("cargo:rerun-if-changed={}", resource_file.display());
     println!(
         "cargo:rerun-if-changed={}",

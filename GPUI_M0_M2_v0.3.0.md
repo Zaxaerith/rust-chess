@@ -2,6 +2,8 @@
 
 日期：2026-10-29（Asia/Hong_Kong）。本轮交付范围为技术验证、共享应用层提取和基础原生客户端；M3、M4 尚未开始。源码测试和编译结果不代替真实窗口人工验收。
 
+**人工验收更正**：最初候选 `dc2f7ba638e44f45d090f98e7e19dd23505c26f6` 在 Windows 启动时因缺少 `TaskDialogIndirect` 入口点、窗口出现前退出，未通过启动验收。下方历史编译与无窗口测试结果不能视为运行成功。后续 Manifest 修复及其验证边界见第 11 节。
+
 ## 1. 框架与依赖来源
 
 - 应用唯一入口依赖为 crates.io 的 `gpui-kit = "=0.8.1"`，通过可选 `gpui` feature 启用；保留 `Cargo.lock`。没有 `*` 或未固定的 Git 依赖。
@@ -70,6 +72,8 @@ M2 的棋谱列表不包含高级复盘或变化树编辑。未删除旧 minifb 
 
 ## 6. 自动化、构建与许可证结果
 
+本表记录最初 M0–M2 候选阶段的检查；启动失败后的最小修复检查另列于第 11 节。
+
 | 检查 | 实际状态 |
 | --- | --- |
 | 默认 Rust 测试 | 247 项通过，0 失败；原 239 项全部保留，新增 8 项适配器 / 几何回归 |
@@ -94,9 +98,9 @@ Release 的 Windows SDK `fxc` 首次在沙箱中读取相对 HLSL include 失败
 ## 7. 候选文件
 
 - GPUI 候选：`C:\MYAPPLY\Code\Rust\chess\target\release\chess_gpui.exe`，30,666,240 字节。
-- SHA-256：`7e34d0b94abb10a65f3ac39e5380b3cc90eaf61d6a5454e426ea8adfa3f8bf62`。
+- SHA-256（Windows Manifest 修复后）：`2eef0f00e8e356251c1c663cb5f9fbf4fafe625b69d666138c05d1892321fc64`。
 - 旧前端：`C:\MYAPPLY\Code\Rust\chess\target\release\chess_rust.exe`，12,897,280 字节；SHA-256：`6fe51592507c44ff657ffbdfe93e4212ab71ef50730245a13ac9bca511e6c8c6`。
-- 两个 EXE 均为 Windows x64 MSVC Release 构建；本轮没有启动真实图形窗口，实际运行及观感等待人工验收。
+- 两个 EXE 均为 Windows x64 MSVC Release 构建；最初 GPUI 候选人工启动失败，当前文件已包含第 11 节的 Manifest 修复，真实窗口启动及观感仍等待用户复测。
 
 包版本暂保留 `0.2.9`；`v0.3.0` 是本开发计划的目标标识，没有执行正式改版、打包或发布。
 
@@ -122,3 +126,41 @@ Release 的 Windows SDK `fxc` 首次在沙箱中读取相对 HLSL include 失败
 先完成人工 M2 验收并处理基础交互问题，再迁移 Position Editor / Study。按现有 `Draft`、`Workspace` 和同一个 UCI Controller 逐项接入，优先补齐成熟 FEN 输入、非法草稿显示、保存失败与关闭保护，以及研究请求身份 / 取消边界。保持 schema_version=1、1 MiB 上限和现有导出语义；不扩展成 RAV 编辑器。SeaHash 许可原文的未决审查也应在任何正式分发前解决。
 
 M3 验收后才进入 M4。正式版本号、旧前端替换、远端提交与发行均等待用户后续授权。
+
+## 11. Windows 启动失败：Common Controls v6 Manifest 修复
+
+用户人工运行 `chess_gpui.exe --poc` 报“无法定位程序输入点 TaskDialogIndirect”，窗口未出现。对最初 EXE 的检查确认：PE 导入表直接引用 `comctl32.dll!TaskDialogIndirect`，有效资源目录只有图标类型 3 / 14，没有可访问的 RT_MANIFEST 类型 24；`mt.exe -inputresource:…;#1` 返回 31，提示找不到资源类型。本机默认 System32 ComCtl32 的文件版本为 5.82，不导出该函数，WinSxS v6 则导出该函数。进一步核实，锁定的 GPUI 实际已经提供正确 Manifest，但项目 windres 的 COFF `.rsrc` 图标对象遮蔽了依赖的资源目录，导致上游 Manifest 的字节虽然进入文件，却不能被 Windows 作为应用 Manifest 读取。问题发生在装载阶段，与 POC 参数或棋局初始化无关。
+
+修复仅调整 `build.rs`：MSVC 目标沿用 windres 和原 `assets/windows-resource.rc`，输出标准 `.res` 而非 COFF `.o`，让 link.exe 将图标与 GPUI 的 Manifest 合并成一个有效资源目录；GNU 目标保留原 COFF 格式。MSVC 对 `chess_gpui` 显式使用 `/MANIFEST:NO`，复用依赖现有的 RT_MANIFEST #1，避免链接器再生成一份。没有新建第二份应用 Manifest，也未改上游源码。
+
+最终 Manifest 来自锁定的 `gpui-pre 0.3.10/resources/windows/gpui.manifest.xml`，声明 `Microsoft.Windows.Common-Controls`、`6.0.0.0`、`6595b64144ccf1df`，并保留上游 `asInvoker`、Windows 10/11 兼容、PerMonitorV2 DPI 与 SegmentHeap 设置。
+
+默认 feature 的 RC 图标资源已单独编译并检查；本次不重建旧 EXE，旧文件哈希保持第 7 节所列值。GPUI Kit / GPUI 版本、`Cargo.lock`、业务代码与 `--poc` 行为均未改动，没有修改系统 DLL、引入 DLL 替换或函数 Stub。
+
+最小构建命令：
+
+```powershell
+cargo build --release --locked --offline --features gpui --bin chess_gpui -j 2
+```
+
+最终 EXE 使用 Windows SDK `mt.exe` 直接提取 Manifest，读取 XML 的 Common Controls 声明，检查 PE 资源目录，并由 Windows `CreateActCtxW` / `QueryActCtxW` 验证嵌入资源实际能够解析到 v6 程序集。检查只读取 PE 或创建查询用激活上下文，不启动棋局程序、不创建图形窗口；真实启动仍由用户人工复测。证据保存在忽略的 `target/v030-qa/startup-fix/`。
+
+实际结果：
+
+- 上述 GPUI Release 增量构建通过，使用 `-j 2`，未清理缓存、未重编框架依赖或旧入口。
+- `mt.exe` 从最终 EXE 的 `#1` 资源提取成功；直接解析 PE 资源树确认只有类型 3 / 14 / 24，RT_MANIFEST 下只有 ID 1、单一语言 1033，未保留第二份应用 Manifest。
+- 嵌入 XML 中 Common Controls 的名称、版本 `6.0.0.0`、令牌 `6595b64144ccf1df` 均匹配；DPI / 兼容性设置保留。
+- Windows 激活上下文查询通过，实际解析为 `Microsoft.Windows.Common-Controls,processorArchitecture="amd64",publicKeyToken="6595b64144ccf1df",type="win32",version="6.0.26100.9711"`，位于本机 WinSxS；这是系统对 v6 声明的正常解析结果，没有替换系统文件。
+- PE 导入表仍直接引用真实 `comctl32.dll!TaskDialogIndirect`；旧客户端 SHA-256 未变；格式和差异检查通过。
+
+Manifest 的复核命令（本机 Windows SDK 路径）：
+
+```powershell
+& "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\mt.exe" `
+  "-inputresource:target/release/chess_gpui.exe;#1" `
+  "-out:target/v030-qa/startup-fix/after.manifest"
+```
+
+构建及静态装载绑定检查通过，**不等于已经通过真实窗口启动验收**。请用户再次运行第 7 节 EXE 的 `--poc` 模式；出现窗口后再继续原有 M2 人工项目。
+
+依据：[微软 Common Controls v6 Manifest 文档](https://learn.microsoft.com/en-us/windows/win32/controls/cookbook-overview)、[Zed 同类启动问题 #9757](https://github.com/zed-industries/zed/issues/9757)。本次未重跑 249 项 Rust 测试或许可证全量审计，未生成 ZIP，未启动 M3。

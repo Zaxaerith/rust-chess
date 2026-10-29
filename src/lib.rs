@@ -80,6 +80,8 @@ mod uci_tests;
 
 #[cfg(feature = "gpui")]
 pub mod gpui_frontend;
+#[cfg(any(feature = "gpui", test))]
+mod gpui_layout;
 pub mod legacy;
 #[cfg(any(feature = "gpui", test))]
 mod native_adapter;

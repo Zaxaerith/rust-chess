@@ -1,7 +1,7 @@
 //! Small application boundary shared by native frontends. Chess moves, clocks,
 //! AI workers and autosave continue to belong to the existing `App`.
 use crate::{
-    App, Color, Instant, Square,
+    App, Color, Instant,
     ui_model::{Screen, Settings, UiAction, ViewState},
 };
 
@@ -264,76 +264,14 @@ impl NativeAdapter {
     }
 }
 
-/// Window-independent board geometry, in logical (DPI-independent) pixels.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct BoardGeometry {
-    pub(crate) left: f32,
-    pub(crate) top: f32,
-    pub(crate) side: f32,
-    pub(crate) compact: bool,
-}
-
-impl BoardGeometry {
-    #[cfg(test)]
-    pub(crate) fn for_viewport(width: f32, height: f32) -> Self {
-        Self::for_workspace(width, height, width >= 960.)
-    }
-
-    pub(crate) fn for_workspace(width: f32, height: f32, show_panel: bool) -> Self {
-        let show_panel = show_panel && width >= 960.;
-        // Wide windows keep status in the footer when the side panel is hidden,
-        // so collapsing that panel never reduces the board's available height.
-        let compact = width < 960.;
-        let panel = if show_panel { 296. } else { 0. };
-        let available_width = (width - 32. - panel).max(0.);
-        let available_height = (height - 240. - if compact { 20. } else { 0. }).max(0.);
-        let side = available_width.min(available_height);
-        Self {
-            left: 16. + (available_width - side) / 2.,
-            top: 118. + ((available_height - side) / 2.).max(0.),
-            side,
-            compact,
-        }
-    }
-
-    pub(crate) fn square_at(&self, x: f32, y: f32, flipped: bool) -> Option<Square> {
-        if !x.is_finite() || !y.is_finite() || self.side <= 0. {
-            return None;
-        }
-        let x = x - self.left;
-        let y = y - self.top;
-        if x < 0. || y < 0. || x >= self.side || y >= self.side {
-            return None;
-        }
-        let file = (x * 8. / self.side).floor() as u32;
-        let rank = (y * 8. / self.side).floor() as u32;
-        Some(Square::new(if flipped {
-            rank * 8 + (7 - file)
-        } else {
-            (7 - rank) * 8 + file
-        }))
-    }
-
-    pub(crate) fn square_center(&self, square: Square, flipped: bool) -> (f32, f32) {
-        let index = u32::from(square);
-        let (file, rank) = if flipped {
-            (7 - index % 8, index / 8)
-        } else {
-            (index % 8, 7 - index / 8)
-        };
-        let unit = self.side / 8.;
-        (
-            self.left + (file as f32 + 0.5) * unit,
-            self.top + (rank as f32 + 0.5) * unit,
-        )
-    }
-}
+#[cfg(test)]
+use crate::gpui_layout::BoardGeometry;
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::{
-        Duration, Position, Role,
+        Duration, Position, Role, Square,
         assets::PieceSet,
         i18n::Language,
         persistence,

@@ -3,13 +3,17 @@ use std::{sync::Arc, time::Duration};
 
 use crate::{
     assets::{self, PieceSet},
+    gpui_layout::{
+        BoardGeometry, FOOTER, HEADER, MARGIN, PANEL_BREAKPOINT, PANEL_WIDTH, PLAYER_HEIGHT,
+        TOOLBAR_GAP, TOOLBAR_HEIGHT, WorkspaceGeometry,
+    },
     i18n::Language,
-    native_adapter::{BoardGeometry, Decision, Intent, Modal, NativeAdapter},
+    native_adapter::{Decision, Intent, Modal, NativeAdapter},
     theme::{BoardStyle, Theme},
     ui_model::{PreferenceItem, Screen, UiAction, ViewState},
 };
 use gpui_kit::base::FocusTrapElement;
-use gpui_kit::component::{Disableable, Sizable};
+use gpui_kit::component::{Disableable, IconName};
 use gpui_kit::{
     component::button::{Button, ButtonVariants},
     prelude::*,
@@ -17,10 +21,9 @@ use gpui_kit::{
 };
 use shakmaty::{Color, Piece, Position, Role, Square};
 
-const HEADER: f32 = 60.;
-const FOOTER: f32 = 28.;
-const GAP: f32 = 16.;
-const RADIUS: f32 = 10.;
+const RADIUS: f32 = 4.;
+const BUTTON_HEIGHT: f32 = 30.;
+const TEXT_SIZE: f32 = 13.;
 
 fn apply_theme(selected: Theme, cx: &mut App) {
     let t = Tokens::new(selected);
@@ -31,7 +34,8 @@ fn apply_theme(selected: Theme, cx: &mut App) {
             gpui_kit::component::theme::ThemeMode::Dark
         };
         theme.font_family = "Microsoft YaHei UI".into();
-        theme.font_size = px(14.);
+        theme.font_size = px(TEXT_SIZE);
+        theme.radius = px(RADIUS);
         theme.shadow = false;
         let c = &mut theme.colors;
         c.background = rgb(t.bg).into();
@@ -40,11 +44,11 @@ fn apply_theme(selected: Theme, cx: &mut App) {
         c.ring = rgb(t.accent).into();
         c.button = rgb(t.raised).into();
         c.button_foreground = rgb(t.text).into();
-        c.button_hover = rgb(t.border).into();
+        c.button_hover = rgb(t.hover).into();
         c.button_active = rgb(t.surface).into();
         c.primary = rgb(t.accent).into();
-        c.primary_hover = rgb(t.accent).into();
-        c.primary_active = rgb(t.accent).into();
+        c.primary_hover = rgb(mix_rgb(t.accent, t.text, 0.15)).into();
+        c.primary_active = rgb(mix_rgb(t.accent, t.bg, 0.15)).into();
         let linear = |value: u32| {
             let value = value as f32 / 255.;
             if value <= 0.04045 {
@@ -81,6 +85,7 @@ struct Tokens {
     bg: u32,
     surface: u32,
     raised: u32,
+    hover: u32,
     border: u32,
     text: u32,
     muted: u32,
@@ -91,19 +96,21 @@ impl Tokens {
         let p = theme.palette();
         if theme == Theme::DarkPlus {
             Self {
-                bg: 0x14191f,
-                surface: 0x1b222b,
-                raised: 0x252f3b,
-                border: 0x303c4a,
-                text: 0xe5ebf2,
-                muted: 0x9baabd,
-                accent: 0x8cbcf0,
+                bg: 0x202020,
+                surface: 0x272727,
+                raised: 0x323232,
+                hover: 0x3b3b3b,
+                border: 0x404040,
+                text: 0xe5e4e0,
+                muted: 0xa7a6a1,
+                accent: 0xd89c54,
             }
         } else {
             Self {
                 bg: p.bg,
                 surface: p.panel,
                 raised: p.button,
+                hover: p.button_hover,
                 border: p.border,
                 text: p.text,
                 muted: p.muted,
@@ -111,6 +118,14 @@ impl Tokens {
             }
         }
     }
+}
+
+fn mix_rgb(a: u32, b: u32, weight: f32) -> u32 {
+    [16, 8, 0].into_iter().fold(0, |color, shift| {
+        let channel =
+            ((a >> shift) & 255) as f32 * (1. - weight) + ((b >> shift) & 255) as f32 * weight;
+        color | (channel.round() as u32) << shift
+    })
 }
 
 #[derive(Clone, Copy)]
@@ -282,6 +297,8 @@ impl Studio {
     ) -> Button {
         let b = Button::new(id)
             .label(label)
+            .rounded(px(RADIUS))
+            .h(px(BUTTON_HEIGHT))
             .disabled(!enabled)
             .on_click(cx.listener(move |this, _, _, cx| this.command(command, cx)));
         if primary { b.primary() } else { b.secondary() }
@@ -308,98 +325,102 @@ impl Studio {
                     .object_fit(ObjectFit::Contain),
             )
     }
-    fn home(&self, width: f32, height: f32, cx: &mut Context<Self>) -> AnyElement {
+    fn tool_button(
+        &self,
+        id: &'static str,
+        label: &'static str,
+        icon: IconName,
+        command: Command,
+        icon_only: bool,
+        cx: &mut Context<Self>,
+    ) -> Button {
+        let button = Button::new(id)
+            .icon(icon)
+            .tooltip(label)
+            .accessibility_label(label)
+            .rounded(px(RADIUS))
+            .h(px(BUTTON_HEIGHT))
+            .ghost()
+            .on_click(cx.listener(move |this, _, _, cx| this.command(command, cx)));
+        if icon_only {
+            button.w(px(BUTTON_HEIGHT))
+        } else {
+            button.label(label)
+        }
+    }
+
+    fn home(&self, cx: &mut Context<Self>) -> AnyElement {
         let s = self.adapter.app.settings;
         let tr = s.language.text();
         let t = Tokens::new(s.theme);
-        let compact = width < 960.;
-        let mut actions = div()
-            .flex()
-            .flex_col()
-            .gap_3()
-            .min_w_0()
-            .child(
-                div()
-                    .text_color(rgb(t.accent))
-                    .text_sm()
-                    .child("NATIVE CHESS STUDIO"),
-            )
-            .child(
-                div()
-                    .text_size(px(if compact { 28. } else { 42. }))
-                    .font_weight(FontWeight::BOLD)
-                    .child("RUST CHESS"),
-            )
-            .child(
-                div()
-                    .text_color(rgb(t.muted))
-                    .text_size(px(16.))
-                    .child(tr.subtitle),
-            )
-            .child(div().h(px(8.)))
-            .child(
-                self.button(
-                    "start",
-                    tr.start_game,
-                    Command::Intent(Intent::Start),
-                    true,
-                    true,
-                    cx,
-                )
-                .large(),
-            );
-        if self.adapter.app.records.has_game || self.adapter.app.records.resume.is_some() {
+        let has_game =
+            self.adapter.app.records.has_game || self.adapter.app.records.resume.is_some();
+        let mode = match s.mode {
+            Some(Color::Black) => tr.play_white,
+            Some(Color::White) => tr.play_black,
+            None => tr.two_players,
+        };
+        let mut actions = div().flex().flex_wrap().gap_2();
+        if has_game {
             actions = actions.child(
                 self.button(
                     "continue",
                     crate::records_ui::label(s.language, crate::records_ui::Text::Resume),
                     Command::Continue,
-                    false,
+                    true,
                     true,
                     cx,
                 )
-                .large(),
+                .min_w(px(136.))
+                .h(px(36.)),
             );
         }
         actions = actions.child(
             self.button(
-                "settings-home",
-                tr.settings,
-                Command::Intent(Intent::Settings),
-                false,
+                "start",
+                if has_game { tr.new_game } else { tr.start_game },
+                Command::Intent(Intent::Start),
+                !has_game,
                 true,
                 cx,
             )
-            .large(),
+            .min_w(px(136.))
+            .h(px(36.)),
         );
-        let welcome = div()
-            .flex()
-            .items_center()
-            .gap(px(if compact { 16. } else { 36. }))
-            .p(px(if compact { 24. } else { 40. }))
-            .w_full()
-            .max_w(px(1040.))
-            .bg(rgb(t.surface))
-            .rounded(px(RADIUS))
-            .child(actions.flex_1())
-            .child(self.brand(if compact { 110. } else { 250. }));
-        let roadmap=div().w_full().max_w(px(1040.)).p_4().rounded(px(RADIUS)).bg(rgb(t.surface))
-            .child(div().text_color(rgb(t.accent)).text_sm().child("v0.3.0 · M2"))
-            .child(div().mt_2().text_color(rgb(t.muted)).text_sm().child(if is_chinese(s.language) {
-                "原生对局、棋钟与基础设置已接入。局面编辑、棋谱复盘、训练和开局功能继续由旧客户端提供，按 M3 / M4 迁移。"
-            }else{"Native games, clocks and basic settings. Position editing, records, training and openings remain available in the legacy client until M3 / M4."}));
         div()
             .id("home-scroll")
             .size_full()
             .overflow_y_scroll()
-            .p(px(GAP))
+            .p_6()
             .flex()
             .flex_col()
             .items_center()
-            .gap(px(GAP))
-            .when(height > 620., |d| d.justify_center())
-            .child(welcome)
-            .child(roadmap)
+            .justify_center()
+            .child(
+                div()
+                    .w(px(500.))
+                    .max_w_full()
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_4()
+                            .child(self.brand(72.))
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .child(
+                                        div()
+                                            .text_size(px(30.))
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .child("Rust Chess"),
+                                    )
+                                    .child(div().mt_1().text_color(rgb(t.muted)).child(mode)),
+                            ),
+                    )
+                    .child(div().mt_6().child(actions)),
+            )
             .into_any_element()
     }
     fn board(&self, side: f32, view: &ViewState, cx: &mut Context<Self>) -> AnyElement {
@@ -438,7 +459,8 @@ impl Studio {
                     .cursor_pointer()
                     .hover(|d| d.bg(rgb(color).opacity(0.82)))
                     .when(view.selected == Some(sq), |d| {
-                        d.border_3().border_color(rgb(0x80bfff))
+                        d.border_3()
+                            .border_color(rgb(Tokens::new(view.settings.theme).accent))
                     })
                     .on_mouse_down(
                         MouseButton::Left,
@@ -473,7 +495,7 @@ impl Studio {
                             .absolute()
                             .size(px(cell * 0.21))
                             .rounded_full()
-                            .bg(rgba(0x1a344d88)),
+                            .bg(rgba(0x22222266)),
                     );
                 }
                 if view.settings.board.coordinates {
@@ -566,196 +588,224 @@ impl Studio {
         } else {
             "—".into()
         };
+        let side_name = if color == Color::White {
+            tr.white
+        } else {
+            tr.black
+        };
+        let name = self
+            .adapter
+            .app
+            .records
+            .metadata
+            .tags
+            .get(if color == Color::White {
+                "White"
+            } else {
+                "Black"
+            })
+            .filter(|name| !name.is_empty() && name.as_str() != "?")
+            .map(|name| format!("{side_name} · {name}"))
+            .unwrap_or_else(|| side_name.into());
         div()
             .w(px(side))
-            .h(px(42.))
+            .h(px(PLAYER_HEIGHT))
             .flex_none()
             .flex()
             .items_center()
-            .justify_between()
+            .gap_2()
             .child(
                 div()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .child(div().size(px(9.)).rounded_full().bg(rgb(if active {
-                        t.accent
-                    } else {
-                        t.border
-                    })))
-                    .child(if color == Color::White {
-                        tr.white
-                    } else {
-                        tr.black
-                    })
-                    .child(div().text_sm().text_color(rgb(t.muted)).child(
-                        if self.adapter.app.ai_mode == Some(color) {
-                            "Pleco"
-                        } else {
-                            ""
-                        },
-                    )),
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_color(rgb(if active { t.text } else { t.muted }))
+                    .child(name),
             )
             .child(
                 div()
-                    .rounded_md()
-                    .px_3()
-                    .py_1()
-                    .bg(rgb(if active { t.raised } else { t.surface }))
+                    .flex_none()
+                    .h(px(24.))
+                    .px_2()
+                    .rounded(px(2.))
+                    .flex()
+                    .items_center()
+                    .bg(rgb(if active { t.raised } else { t.bg }))
                     .font_family("Consolas")
-                    .text_size(px(24.))
+                    .text_size(px(20.))
+                    .line_height(relative(1.))
                     .child(clock),
             )
     }
+
     fn game(&self, width: f32, height: f32, cx: &mut Context<Self>) -> AnyElement {
         let view = self.adapter.view();
         let t = Tokens::new(view.settings.theme);
         let tr = view.settings.language.text();
-        let show = self.panel && width >= 960.;
-        let geometry = BoardGeometry::for_workspace(width, height, show);
+        let layout = WorkspaceGeometry::new(width, height, self.panel);
+        let geometry = layout.board;
         let side = geometry.side;
         let top = if self.flipped ^ self.adapter.flipped() {
             Color::White
         } else {
             Color::Black
         };
-        let status = crate::ui_model::status_text(&view);
-        let mut center = div()
+        let icons_only = side < 400.;
+        let mut toolbar = div()
+            .w_full()
+            .h(px(TOOLBAR_HEIGHT))
+            .mt(px(TOOLBAR_GAP))
+            .flex()
+            .items_center()
+            .gap_1()
+            .child(
+                self.tool_button(
+                    "undo",
+                    tr.undo,
+                    IconName::Undo2,
+                    Command::Action(UiAction::Undo),
+                    icons_only,
+                    cx,
+                )
+                .disabled(
+                    view.history_sans.is_empty()
+                        || view.settings.board.takebacks == crate::preferences::AccessPolicy::Never,
+                ),
+            )
+            .child(self.tool_button(
+                "flip",
+                crate::position_ui::words(view.settings.language)[9],
+                IconName::RotateCw,
+                Command::Flip,
+                icons_only,
+                cx,
+            ))
+            .child(div().flex_1());
+        if width >= PANEL_BREAKPOINT {
+            toolbar = toolbar.child(
+                self.tool_button(
+                    "panel-toggle",
+                    tr.moves,
+                    IconName::PanelRight,
+                    Command::Panel,
+                    true,
+                    cx,
+                )
+                .when(self.panel, |button| button.secondary()),
+            );
+        }
+        toolbar = toolbar.child(
+            self.button(
+                "new",
+                tr.new_game,
+                Command::Intent(Intent::New),
+                false,
+                true,
+                cx,
+            )
+            .ghost(),
+        );
+        let center = div()
             .absolute()
             .left(px(geometry.left))
-            .top(px(geometry.top - HEADER - 42.))
+            .top(px(geometry.top - HEADER - PLAYER_HEIGHT))
             .w(px(side))
             .flex()
             .flex_col()
-            .items_center()
             .child(self.player(top, &view, side))
             .child(self.board(side, &view, cx))
             .child(self.player(!top, &view, side))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .h(px(36.))
-                    .child(
-                        self.button(
-                            "undo",
-                            tr.undo,
-                            Command::Action(UiAction::Undo),
-                            false,
-                            !view.history_sans.is_empty()
-                                && view.settings.board.takebacks
-                                    != crate::preferences::AccessPolicy::Never,
-                            cx,
-                        )
-                        .small(),
-                    )
-                    .child(
-                        self.button(
-                            "flip",
-                            crate::position_ui::words(view.settings.language)[9],
-                            Command::Flip,
-                            false,
-                            true,
-                            cx,
-                        )
-                        .small(),
-                    )
-                    .child(
-                        self.button(
-                            "new",
-                            tr.new_game,
-                            Command::Intent(Intent::New),
-                            false,
-                            true,
-                            cx,
-                        )
-                        .small(),
-                    ),
-            );
-        if geometry.compact {
-            center = center.child(
-                div()
-                    .max_w(px(side))
-                    .text_sm()
-                    .text_color(rgb(t.muted))
-                    .child(status.clone()),
-            );
-        }
+            .child(toolbar);
         let mut content = div().size_full().relative().child(center);
-        if show {
+        if let Some(left) = layout.panel_left {
             let mut moves = div()
                 .id("moves")
                 .flex_1()
                 .min_h_0()
                 .overflow_y_scroll()
                 .flex()
-                .flex_col()
-                .gap_1();
+                .flex_col();
             for (i, pair) in view.history_sans.chunks(2).enumerate() {
+                let cell = |text: String, last: bool| {
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .h(px(26.))
+                        .px_2()
+                        .flex()
+                        .items_center()
+                        .when(last, |d| d.bg(rgb(t.raised)).text_color(rgb(t.accent)))
+                        .child(text)
+                };
                 moves = moves.child(
                     div()
+                        .h(px(26.))
+                        .flex_none()
                         .flex()
-                        .gap_3()
-                        .rounded_md()
-                        .px_2()
-                        .py_1()
-                        .bg(rgb(if i % 2 == 0 { t.raised } else { t.surface }))
+                        .items_center()
                         .child(
                             div()
-                                .w(px(30.))
+                                .w(px(28.))
+                                .flex_none()
                                 .text_color(rgb(t.muted))
                                 .child(format!("{}.", i + 1)),
                         )
-                        .child(div().flex_1().child(pair[0].clone()))
-                        .child(
-                            div()
-                                .flex_1()
-                                .child(pair.get(1).cloned().unwrap_or_default()),
-                        ),
+                        .child(cell(pair[0].clone(), i * 2 + 1 == view.history_sans.len()))
+                        .child(cell(
+                            pair.get(1).cloned().unwrap_or_default(),
+                            i * 2 + 2 == view.history_sans.len(),
+                        )),
                 );
             }
             if view.history_sans.is_empty() {
                 moves = moves.child(
                     div()
+                        .pt_2()
                         .text_color(rgb(t.muted))
-                        .text_sm()
-                        .child(tr.start_game),
+                        .child(session_words(view.settings.language).0),
                 );
             }
             content = content.child(
                 div()
                     .absolute()
-                    .right(px(GAP))
-                    .top(px(GAP))
-                    .bottom(px(GAP))
-                    .w(px(280.))
-                    .flex_none()
-                    .rounded(px(RADIUS))
-                    .bg(rgb(t.surface))
-                    .p_4()
+                    .left(px(left))
+                    .top(px(geometry.top - HEADER - PLAYER_HEIGHT))
+                    .w(px(PANEL_WIDTH))
+                    .h(px(side + PLAYER_HEIGHT * 2.))
                     .flex()
                     .flex_col()
-                    .gap_3()
+                    .min_h_0()
                     .child(
                         div()
-                            .text_color(rgb(t.accent))
-                            .text_sm()
-                            .child("GAME SESSION"),
+                            .h(px(PLAYER_HEIGHT))
+                            .flex_none()
+                            .flex()
+                            .items_center()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(tr.moves),
                     )
-                    .child(div().text_lg().child(status))
-                    .child(div().h(px(1.)).bg(rgb(t.border)))
-                    .child(div().text_sm().text_color(rgb(t.muted)).child(tr.moves))
-                    .child(moves)
-                    .child(div().text_color(rgb(t.muted)).text_sm().child(format!(
-                        "{} · {}",
-                        tr.mode,
-                        if self.adapter.app.ai_mode.is_some() {
-                            "Pleco AI"
-                        } else {
-                            tr.two_players
-                        }
-                    ))),
+                    .child(
+                        div()
+                            .text_color(rgb(t.muted))
+                            .pb_3()
+                            .child(crate::ui_model::status_text(&view)),
+                    )
+                    .child(
+                        div()
+                            .h(px(26.))
+                            .flex_none()
+                            .flex()
+                            .items_center()
+                            .border_b_1()
+                            .border_color(rgb(t.border))
+                            .text_size(px(11.))
+                            .text_color(rgb(t.muted))
+                            .child(div().w(px(28.)).child("#"))
+                            .child(div().flex_1().px_2().child(tr.white))
+                            .child(div().flex_1().px_2().child(tr.black)),
+                    )
+                    .child(moves),
             );
         }
         content.into_any_element()
@@ -767,19 +817,17 @@ impl Studio {
         let t = Tokens::new(s.theme);
         let section = |name: &'static str, choices: Vec<AnyElement>| {
             div()
-                .rounded(px(RADIUS))
-                .bg(rgb(t.surface))
-                .p_4()
-                .child(div().mb_3().text_color(rgb(t.muted)).text_sm().child(name))
+                .py_2()
+                .child(div().mb_2().text_color(rgb(t.muted)).child(name))
                 .child(div().flex().flex_wrap().gap_2().children(choices))
         };
         let mut form = div()
             .w_full()
-            .max_w(px(1040.))
+            .max_w(px(880.))
             .flex()
             .flex_col()
-            .gap_5()
-            .child(div().text_size(px(28.)).child(tr.settings));
+            .gap_2()
+            .child(div().mb_3().text_size(px(24.)).child(tr.settings));
         form = form.child(section(
             tr.mode,
             [
@@ -798,6 +846,7 @@ impl Studio {
                     true,
                     cx,
                 )
+                .outline()
                 .into_any_element()
             })
             .collect(),
@@ -816,6 +865,7 @@ impl Studio {
                         true,
                         cx,
                     )
+                    .outline()
                     .into_any_element()
                 })
                 .collect(),
@@ -834,6 +884,7 @@ impl Studio {
                         true,
                         cx,
                     )
+                    .outline()
                     .into_any_element()
                 })
                 .collect(),
@@ -852,6 +903,7 @@ impl Studio {
                         true,
                         cx,
                     )
+                    .outline()
                     .into_any_element()
                 })
                 .collect(),
@@ -870,6 +922,7 @@ impl Studio {
                         true,
                         cx,
                     )
+                    .outline()
                     .into_any_element()
                 })
                 .collect(),
@@ -888,6 +941,7 @@ impl Studio {
                         true,
                         cx,
                     )
+                    .outline()
                     .into_any_element()
                 })
                 .collect(),
@@ -921,7 +975,11 @@ impl Studio {
             PreferenceItem::Premoves,
         ];
         form = form.child(section(
-            "Preferences",
+            if is_chinese(s.language) {
+                "对局与显示"
+            } else {
+                "Game & display"
+            },
             items
                 .into_iter()
                 .enumerate()
@@ -934,6 +992,7 @@ impl Studio {
                         true,
                         cx,
                     )
+                    .outline()
                     .into_any_element()
                 })
                 .collect(),
@@ -942,7 +1001,7 @@ impl Studio {
             .id("settings-scroll")
             .size_full()
             .overflow_y_scroll()
-            .p(px(GAP))
+            .p_6()
             .flex()
             .flex_col()
             .items_center()
@@ -1137,6 +1196,22 @@ impl Studio {
         )
     }
 }
+fn session_words(language: Language) -> (&'static str, &'static str) {
+    match language {
+        Language::Chinese => ("暂无着法", "临时对局 · 不保存"),
+        Language::TraditionalChinese => ("尚無著法", "臨時對局 · 不儲存"),
+        Language::English => ("No moves yet", "Temporary game · not saved"),
+        Language::French => ("Aucun coup", "Partie temporaire · non enregistrée"),
+        Language::Spanish => ("Aún no hay jugadas", "Partida temporal · sin guardar"),
+        Language::Latin => ("Nulli motus", "Ludus temporarius · non servatur"),
+        Language::Japanese => ("まだ指し手がありません", "一時対局 · 保存されません"),
+        Language::Korean => ("아직 수가 없습니다", "임시 대국 · 저장 안 됨"),
+        Language::German => ("Noch keine Züge", "Temporäre Partie · nicht gespeichert"),
+        Language::Italian => ("Nessuna mossa", "Partita temporanea · non salvata"),
+        Language::Russian => ("Ходов пока нет", "Временная партия · без сохранения"),
+    }
+}
+
 fn is_chinese(language: Language) -> bool {
     matches!(language, Language::Chinese | Language::TraditionalChinese)
 }
@@ -1165,56 +1240,56 @@ impl Render for Studio {
             .h(px(HEADER))
             .w_full()
             .flex_none()
-            .px_4()
+            .px(px(MARGIN))
             .flex()
             .items_center()
-            .gap_3()
-            .bg(rgb(t.surface))
-            .border_b_1()
-            .border_color(rgb(t.border))
-            .child(self.brand(36.))
-            .when(width >= 850., |d| {
-                d.child(div().font_weight(FontWeight::SEMIBOLD).child("RUST CHESS"))
-            })
-            .child(div().flex_1())
-            .child(self.button(
-                "home-nav",
-                tr.menu,
-                Command::Intent(Intent::Menu),
-                screen == Screen::Menu,
-                true,
-                cx,
-            ))
-            .child(self.button(
-                "game-nav",
-                tr.start_game,
-                Command::Continue,
-                screen == Screen::Game,
-                true,
-                cx,
-            ))
-            .child(self.button(
+            .gap_2();
+        if screen != Screen::Menu {
+            header = header
+                .child(self.brand(24.))
+                .child(div().font_weight(FontWeight::SEMIBOLD).child("Rust Chess"));
+        }
+        header = header.child(div().flex_1());
+        if screen != Screen::Menu {
+            header = header.child(
+                self.button(
+                    "home-nav",
+                    tr.menu,
+                    Command::Intent(Intent::Menu),
+                    false,
+                    true,
+                    cx,
+                )
+                .ghost(),
+            );
+        }
+        if screen == Screen::Settings && self.adapter.app.records.has_game {
+            header = header.child(
+                self.button(
+                    "game-nav",
+                    crate::records_ui::label(s.language, crate::records_ui::Text::Resume),
+                    Command::Continue,
+                    false,
+                    true,
+                    cx,
+                )
+                .ghost(),
+            );
+        }
+        if screen != Screen::Settings {
+            header = header.child(self.tool_button(
                 "settings-nav",
                 tr.settings,
+                IconName::Settings,
                 Command::Intent(Intent::Settings),
-                screen == Screen::Settings,
-                true,
-                cx,
-            ));
-        if width >= 1100. && screen == Screen::Game {
-            header = header.child(self.button(
-                "panel-toggle",
-                tr.moves,
-                Command::Panel,
                 false,
-                true,
                 cx,
             ));
         }
         let body = match screen {
             Screen::Game => self.game(width, height, cx),
             Screen::Settings => self.settings(cx),
-            _ => self.home(width, height, cx),
+            _ => self.home(cx),
         };
         let message = self
             .adapter
@@ -1226,24 +1301,20 @@ impl Render for Studio {
             .or(self.adapter.app.records.message.as_ref())
             .cloned()
             .unwrap_or_else(|| {
-                if screen == Screen::Game && width >= 960. && !self.panel {
-                    format!(
-                        "{} · {}",
-                        crate::ui_model::status_text(&self.adapter.view()),
-                        if self.adapter.poc {
-                            "POC"
-                        } else {
-                            "GPUI · M2"
-                        }
-                    )
-                } else if self.adapter.poc {
-                    "POC · 内存对局 · 不读写用户存档".into()
+                let mut text = if screen == Screen::Game
+                    && BoardGeometry::for_workspace(width, height, self.panel).compact
+                {
+                    crate::ui_model::status_text(&self.adapter.view())
                 } else {
-                    format!(
-                        "GPUI · M2 candidate    |    {}    |    Ctrl+Z · Esc",
-                        s.piece_set.label()
-                    )
+                    String::new()
+                };
+                if self.adapter.poc {
+                    if !text.is_empty() {
+                        text.push_str(" · ");
+                    }
+                    text.push_str(session_words(s.language).1);
                 }
+                text
             });
         let mut root = div()
             .relative()
@@ -1253,7 +1324,7 @@ impl Render for Studio {
             .bg(rgb(t.bg))
             .text_color(rgb(t.text))
             .font_family("Microsoft YaHei UI")
-            .text_size(px(14.))
+            .text_size(px(TEXT_SIZE))
             .track_focus(&self.focus)
             .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| {
                 if this.drag_anchor.is_some() {
@@ -1265,11 +1336,7 @@ impl Render for Studio {
                 MouseButton::Left,
                 cx.listener(move |this, event: &MouseUpEvent, _, cx| {
                     if this.drag_anchor.take().is_some() {
-                        let geometry = BoardGeometry::for_workspace(
-                            width,
-                            height,
-                            this.panel && width >= 960.,
-                        );
+                        let geometry = BoardGeometry::for_workspace(width, height, this.panel);
                         let target = geometry.square_at(
                             f32::from(event.position.x),
                             f32::from(event.position.y),
@@ -1312,10 +1379,10 @@ impl Render for Studio {
                 div()
                     .h(px(FOOTER))
                     .flex_none()
-                    .px_4()
+                    .px(px(MARGIN))
                     .flex()
                     .items_center()
-                    .text_size(px(11.))
+                    .text_size(px(12.))
                     .text_color(rgb(t.muted))
                     .child(message),
             );
@@ -1327,8 +1394,7 @@ impl Render for Studio {
             && let Some(from) = self.adapter.app.dragging_from
             && let Some(piece) = self.adapter.app.pos.board().piece_at(from)
         {
-            let side =
-                BoardGeometry::for_workspace(width, height, self.panel && width >= 960.).side / 8.;
+            let side = BoardGeometry::for_workspace(width, height, self.panel).side / 8.;
             root = root.child(
                 div()
                     .absolute()
@@ -1348,38 +1414,40 @@ impl Render for Studio {
 
 /// Interactive entry point, deliberately never invoked by automated tests.
 pub fn run(poc: bool) {
-    gpui_kit::application().run(move |cx| {
-        gpui_kit::init(cx);
-        gpui_kit::component::theme::Theme::update(cx, |theme| {
-            theme.font_family = "Microsoft YaHei UI".into();
-            theme.font_size = px(14.);
-        });
-        cx.on_window_closed(|cx, _| {
-            if cx.windows().is_empty() {
-                cx.quit();
-            }
-        })
-        .detach();
-        gpui_kit::open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
-                    None,
-                    size(px(1280.), px(720.)),
-                    cx,
-                ))),
-                window_min_size: Some(size(px(640.), px(480.))),
-                titlebar: Some(TitlebarOptions {
-                    title: Some("RUST CHESS · GPUI · M2".into()),
+    gpui_kit::application()
+        .with_assets(gpui_kit::assets::Assets)
+        .run(move |cx| {
+            gpui_kit::init(cx);
+            gpui_kit::component::theme::Theme::update(cx, |theme| {
+                theme.font_family = "Microsoft YaHei UI".into();
+                theme.font_size = px(TEXT_SIZE);
+            });
+            cx.on_window_closed(|cx, _| {
+                if cx.windows().is_empty() {
+                    cx.quit();
+                }
+            })
+            .detach();
+            gpui_kit::open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
+                        None,
+                        size(px(1280.), px(720.)),
+                        cx,
+                    ))),
+                    window_min_size: Some(size(px(640.), px(480.))),
+                    titlebar: Some(TitlebarOptions {
+                        title: Some("Rust Chess".into()),
+                        ..Default::default()
+                    }),
                     ..Default::default()
-                }),
-                ..Default::default()
-            },
-            cx,
-            |window, cx| cx.new(|cx| Studio::new(poc, window, cx)),
-        )
-        .expect("GPUI window initialization failed");
-        cx.activate(true);
-    });
+                },
+                cx,
+                |window, cx| cx.new(|cx| Studio::new(poc, window, cx)),
+            )
+            .expect("GPUI window initialization failed");
+            cx.activate(true);
+        });
 }
 
 #[cfg(test)]

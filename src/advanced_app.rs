@@ -81,6 +81,10 @@ pub enum Action {
     NoteDown,
 }
 impl App {
+    pub(crate) fn take_exit_requested(&mut self) -> bool {
+        std::mem::take(&mut self.exit_requested)
+    }
+
     pub(crate) fn advanced_modal(&self) -> bool {
         self.advanced.editor.is_some() || self.advanced.pending.is_some()
     }

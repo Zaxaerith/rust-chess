@@ -26,6 +26,24 @@ fn app() -> App {
     a.records.save_path = Some(root.join("autosave-v1.json"));
     a
 }
+
+#[test]
+fn gpui_workspace_view_preserves_illegal_draft_and_never_enters_study_early() {
+    let mut adapter = crate::native_adapter::NativeAdapter::new(true);
+    adapter.app.workspace.initialized = true;
+    adapter.app.handle_workspace_action(A::Enter);
+    adapter.app.handle_workspace_action(A::Empty);
+
+    let view = adapter.view();
+    assert!(view.board_override.as_ref().unwrap().is_empty());
+    assert_eq!(view.pos, Chess::default());
+
+    adapter.app.handle_workspace_action(A::Analyze);
+    assert_eq!(adapter.app.workspace.mode, Mode::Edit);
+    assert!(adapter.app.workspace.study.is_none());
+    assert!(adapter.app.workspace.error.is_some());
+    assert!(adapter.view().board_override.as_ref().unwrap().is_empty());
+}
 fn input(a: &mut App, f: Field, text: &str) {
     a.handle_workspace_action(A::Input(f));
     let i = a.workspace.input.as_mut().unwrap();

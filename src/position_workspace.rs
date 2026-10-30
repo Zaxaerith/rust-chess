@@ -129,6 +129,7 @@ pub enum Action {
     Previous,
     Next,
     Last,
+    CancelPromotion,
     CopyFen,
     Export,
     Save,
@@ -403,7 +404,7 @@ impl App {
     }
     pub(crate) fn handle_workspace_action(&mut self, a: Action) {
         use Action::*;
-        if self.workspace.pending.is_some() && !matches!(a, Save | Discard | Keep) {
+        if self.workspace.pending.is_some() && !matches!(a, Save | Discard | Keep | CancelInput) {
             return;
         }
         if self.workspace.pending.is_none()
@@ -585,6 +586,7 @@ impl App {
                         };
                     }
                 }
+                CancelPromotion => self.workspace.promotion = None,
                 Engine => {
                     if self.workspace.chess().is_none() {
                         return Err("Validate the draft before UCI analysis".into());

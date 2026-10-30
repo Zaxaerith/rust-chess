@@ -56,12 +56,21 @@ impl NativeAdapter {
     }
 
     pub(crate) fn view(&self) -> ViewState {
-        self.app.view_state(None, false, false, false)
+        let mut view = self.app.view_state(None, false, false, false);
+        self.app.workspace_view(&mut view);
+        view
     }
 
     /// Called from the GPUI entity timer, outside Render. All worker reads use
     /// the existing nonblocking receivers; no UCI process is auto-enabled.
     pub(crate) fn tick(&mut self) {
+        // Workspace confirmation is resolved by the shared app state machine.
+        // Once that intent requests Quit, route it through the native close
+        // guard as well so an active game still gets its existing save prompt.
+        if self.app.take_exit_requested() {
+            self.request(Intent::Close);
+            return;
+        }
         if self.modal.is_some() || self.close_ready {
             self.app.clock_last_tick = Instant::now();
             return;
@@ -114,6 +123,20 @@ impl NativeAdapter {
 
     pub(crate) fn request(&mut self, intent: Intent) {
         if self.close_ready {
+            return;
+        }
+        if intent == Intent::Close
+            && self
+                .app
+                .defer_workspace_loss(crate::advanced_app::Intent::Quit)
+        {
+            return;
+        }
+        if intent == Intent::Close
+            && self
+                .app
+                .defer_replay_loss(crate::advanced_app::Intent::Quit)
+        {
             return;
         }
         // Closing an untouched startup prompt never writes its existing save.
@@ -275,8 +298,10 @@ mod tests {
         assets::PieceSet,
         i18n::Language,
         persistence,
+        position_workspace::Action as WorkspaceAction,
         theme::{BoardStyle, Theme},
         ui_model::PreferenceItem,
+        ui_model::Screen,
     };
     use std::path::PathBuf;
 
@@ -303,6 +328,34 @@ mod tests {
         let mut adapter = NativeAdapter::new(true);
         adapter.request(Intent::Start);
         adapter
+    }
+
+    #[test]
+    fn closing_unsaved_workspace_requires_resolution_before_native_close() {
+        let mut adapter = NativeAdapter::new(true);
+        adapter.app.screen = Screen::PositionWorkspace;
+        adapter.app.workspace.dirty = true;
+
+        adapter.request(Intent::Close);
+        assert!(matches!(
+            adapter.app.workspace.pending,
+            Some(crate::advanced_app::Intent::Quit)
+        ));
+        assert!(!adapter.close_ready);
+
+        adapter.app.handle_workspace_action(WorkspaceAction::Keep);
+        adapter.tick();
+        assert!(adapter.app.workspace.pending.is_none());
+        assert!(adapter.app.workspace.dirty);
+        assert!(!adapter.close_ready);
+
+        adapter.request(Intent::Close);
+        adapter
+            .app
+            .handle_workspace_action(WorkspaceAction::Discard);
+        adapter.tick();
+        assert!(!adapter.app.workspace.dirty);
+        assert!(adapter.close_ready);
     }
 
     #[test]

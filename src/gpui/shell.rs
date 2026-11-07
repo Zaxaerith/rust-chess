@@ -42,6 +42,8 @@ impl Render for Studio {
             self.had_dialog = dialog_active;
         }
         let mut header = div()
+            .id("workspace-header")
+            .overflow_x_scroll()
             .h(px(HEADER))
             .w_full()
             .flex_none()
@@ -61,6 +63,8 @@ impl Render for Studio {
                     "home-nav",
                     if screen == Screen::Replay {
                         crate::records_ui::label(s.language, crate::records_ui::Text::Back)
+                    } else if screen == Screen::Opening {
+                        crate::opening_ui::words(s.language)[7]
                     } else if screen == Screen::PositionWorkspace {
                         crate::position_ui::words(s.language)[25]
                     } else {
@@ -68,6 +72,8 @@ impl Render for Studio {
                     },
                     if screen == Screen::Replay {
                         Command::Record(crate::records_ui::Action::Back)
+                    } else if screen == Screen::Opening {
+                        Command::Opening(crate::opening_app::Action::Back)
                     } else if screen == Screen::PositionWorkspace {
                         Command::Workspace(WorkspaceAction::Back)
                     } else {
@@ -106,6 +112,16 @@ impl Render for Studio {
                 .ghost(),
             );
         }
+        if screen == Screen::Game {
+            header = header.child(self.button(
+                "game-analysis-tab",
+                crate::analysis_ui::words(s.language)[0],
+                Command::GameAnalysis,
+                self.game_analysis,
+                true,
+                cx,
+            ));
+        }
         if screen != Screen::Settings && screen != Screen::PositionWorkspace {
             header = header.child(self.tool_button(
                 "settings-nav",
@@ -122,6 +138,7 @@ impl Render for Studio {
             Screen::Settings => self.settings(cx),
             Screen::Replay => self.replay_page(width, height, cx),
             Screen::Library => self.library_page(cx),
+            Screen::Opening => self.opening_page(width, height, cx),
             _ => self.home(cx),
         };
         let message = self

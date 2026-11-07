@@ -48,7 +48,10 @@ impl Studio {
                         MouseButton::Left,
                         cx.listener(move |this, event: &MouseDownEvent, _, cx| {
                             if this.adapter.modal.is_none()
-                                && this.adapter.app.screen != Screen::Replay
+                                && !matches!(
+                                    this.adapter.app.screen,
+                                    Screen::Replay | Screen::Opening
+                                )
                             {
                                 this.pointer = event.position;
                                 this.drag_anchor = Some(event.position);

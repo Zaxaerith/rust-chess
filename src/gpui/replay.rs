@@ -44,7 +44,14 @@ impl Studio {
         // At narrow sizes the tree occupies its own pane, with the board collapsible.
         let narrow_tree = width < PANEL_BREAKPOINT && self.replay_tree_full;
         let g = WorkspaceGeometry::new(width, height, true).board;
-        let mut page = div().size_full().flex().flex_col().p_3().gap_2();
+        let mut page = div()
+            .id("replay-workspace")
+            .size_full()
+            .overflow_y_scroll()
+            .flex()
+            .flex_col()
+            .p_3()
+            .gap_2();
         let mut tools = div().flex().flex_wrap().gap_1();
         for (i, label, command) in [
             (0, "|◀", Command::Record(R::First)),
@@ -134,20 +141,37 @@ impl Studio {
                 .child(
                     div()
                         .flex()
-                        .gap_2()
+                        .flex_wrap()
+                        .gap_1()
                         .child(self.button(
                             "tree-tab",
                             words[2],
-                            Command::ReplayTab(false),
-                            !self.replay_notes,
+                            Command::ReplayTab(ReplayTab::Tree),
+                            self.replay_tab == ReplayTab::Tree,
                             true,
                             cx,
                         ))
                         .child(self.button(
                             "notes-tab",
                             words[9],
-                            Command::ReplayTab(true),
-                            self.replay_notes,
+                            Command::ReplayTab(ReplayTab::Notes),
+                            self.replay_tab == ReplayTab::Notes,
+                            true,
+                            cx,
+                        ))
+                        .child(self.button(
+                            "replay-uci-tab",
+                            crate::analysis_ui::words(self.adapter.app.settings.language)[0],
+                            Command::ReplayTab(ReplayTab::Analysis),
+                            self.replay_tab == ReplayTab::Analysis,
+                            true,
+                            cx,
+                        ))
+                        .child(self.button(
+                            "replay-review-tab",
+                            crate::review_ui::words(self.adapter.app.settings.language)[0],
+                            Command::ReplayTab(ReplayTab::Review),
+                            self.replay_tab == ReplayTab::Review,
                             true,
                             cx,
                         )),
@@ -159,7 +183,20 @@ impl Studio {
                     r.game.record.result
                 )));
             panel = panel.child(div().text_color(rgb(t.muted)).child(matchup));
-            if self.replay_notes {
+            if matches!(self.replay_tab, ReplayTab::Analysis | ReplayTab::Review) {
+                panel = panel.child(
+                    div()
+                        .id("replay-context-scroll")
+                        .flex_1()
+                        .min_h_0()
+                        .overflow_y_scroll()
+                        .child(if self.replay_tab == ReplayTab::Review {
+                            self.review_panel(cx)
+                        } else {
+                            self.analysis_panel(cx)
+                        }),
+                );
+            } else if self.replay_tab == ReplayTab::Notes {
                 let node = &r.tree.nodes[r.node];
                 let text = format!(
                     "{}\n{}\n{}\n{}",

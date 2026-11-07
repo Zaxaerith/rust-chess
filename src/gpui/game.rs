@@ -71,6 +71,15 @@ impl Studio {
     }
 
     pub(super) fn game(&self, width: f32, height: f32, cx: &mut Context<Self>) -> AnyElement {
+        if self.game_analysis && width < PANEL_BREAKPOINT {
+            return div()
+                .id("compact-game-analysis")
+                .size_full()
+                .p_3()
+                .overflow_y_scroll()
+                .child(self.analysis_panel(cx))
+                .into_any_element();
+        }
         let view = self.adapter.view();
         let t = Tokens::new(view.settings.theme);
         let tr = view.settings.language.text();
@@ -225,7 +234,11 @@ impl Studio {
                             .flex()
                             .items_center()
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child(tr.moves),
+                            .child(if self.game_analysis {
+                                crate::analysis_ui::words(view.settings.language)[0]
+                            } else {
+                                tr.moves
+                            }),
                     )
                     .child(
                         div()
@@ -235,6 +248,7 @@ impl Studio {
                     )
                     .child(
                         div()
+                            .when(self.game_analysis, |d| d.hidden())
                             .h(px(26.))
                             .flex_none()
                             .flex()
@@ -247,7 +261,17 @@ impl Studio {
                             .child(div().flex_1().px_2().child(tr.white))
                             .child(div().flex_1().px_2().child(tr.black)),
                     )
-                    .child(moves),
+                    .child(if self.game_analysis {
+                        div()
+                            .id("live-analysis-scroll")
+                            .flex_1()
+                            .min_h_0()
+                            .overflow_y_scroll()
+                            .child(self.analysis_panel(cx))
+                            .into_any_element()
+                    } else {
+                        moves.into_any_element()
+                    }),
             );
         }
         content.into_any_element()

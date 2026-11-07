@@ -41,10 +41,16 @@ mod position;
 #[path = "gpui/settings.rs"]
 mod settings;
 
+#[path = "gpui/analysis.rs"]
+mod analysis;
 #[path = "gpui/library.rs"]
 mod library;
+#[path = "gpui/opening.rs"]
+mod opening;
 #[path = "gpui/replay.rs"]
 mod replay;
+#[path = "gpui/review.rs"]
+mod review;
 
 #[path = "gpui/theme.rs"]
 mod theme;
@@ -74,9 +80,20 @@ enum Command {
     Record(crate::records_ui::Action),
     Library(crate::library_app::Action),
     SearchLibrary,
-    ReplayTab(bool),
+    ReplayTab(ReplayTab),
     ReplayPane,
     CancelImport,
+    GameAnalysis,
+    Opening(crate::opening_app::Action),
+    SearchOpening,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ReplayTab {
+    Tree,
+    Notes,
+    Analysis,
+    Review,
 }
 
 fn command_allowed(adapter: &NativeAdapter, command: Command) -> bool {
@@ -225,7 +242,10 @@ struct Studio {
     error: Option<String>,
     text_input: Entity<KitInputState>,
     note_input: Entity<gpui_kit::component::input::TextareaState>,
-    replay_notes: bool,
+    replay_tab: ReplayTab,
+    game_analysis: bool,
+    opening_pane: bool,
+    opening_input: Entity<KitInputState>,
     replay_tree_full: bool,
     replay_rows: Vec<(usize, usize)>,
 }
@@ -267,6 +287,7 @@ impl Studio {
         let note_input =
             cx.new(|cx| gpui_kit::component::input::TextareaState::new(window, cx).rows(8));
         let text_input = cx.new(|cx| KitInputState::new(window, cx));
+        let opening_input = cx.new(|cx| KitInputState::new(window, cx));
         focus.focus(window, cx);
         let adapter = NativeAdapter::new(poc);
         apply_theme(adapter.app.settings.theme, cx);
@@ -285,7 +306,10 @@ impl Studio {
             error: None,
             text_input,
             note_input,
-            replay_notes: false,
+            replay_tab: ReplayTab::Tree,
+            game_analysis: false,
+            opening_pane: false,
+            opening_input,
             replay_tree_full: false,
             replay_rows: Vec::new(),
         }
@@ -327,7 +351,7 @@ impl Studio {
                 }
             }
             Command::WorkspacePromote(role) => self.adapter.app.workspace_promote(role),
-            Command::Analysis(action) => self.adapter.app.handle_analysis_action(action),
+            Command::Analysis(action) => self.adapter.analysis_action(action),
             Command::Advanced(action) => {
                 if action == crate::advanced_app::Action::Play {
                     self.adapter.app.records.message = None;
@@ -368,9 +392,70 @@ impl Studio {
                 self.adapter.app.library.refresh();
             }
             Command::CancelImport => self.adapter.app.cancel_library_import(),
-            Command::ReplayPane => self.replay_tree_full = !self.replay_tree_full,
-            Command::ReplayTab(notes) => self.replay_notes = notes,
+            Command::ReplayPane => {
+                if self.adapter.app.screen == Screen::Opening {
+                    self.opening_pane = !self.opening_pane;
+                } else {
+                    self.replay_tree_full = !self.replay_tree_full;
+                }
+            }
+            Command::ReplayTab(tab) => {
+                self.replay_tab = tab;
+                self.adapter
+                    .app
+                    .handle_review_action(if tab == ReplayTab::Review {
+                        crate::review_ui::ReviewAction::Open
+                    } else {
+                        crate::review_ui::ReviewAction::Back
+                    });
+                if tab == ReplayTab::Analysis {
+                    self.adapter.app.analysis.panel = true;
+                }
+            }
+            Command::GameAnalysis => {
+                self.game_analysis = !self.game_analysis;
+                self.adapter.app.analysis.panel = self.game_analysis;
+                if !self.game_analysis {
+                    self.adapter.app.cancel_analysis();
+                }
+                self.panel = true;
+            }
+            Command::Opening(action) => {
+                self.adapter.app.handle_opening_action(action);
+                if matches!(
+                    action,
+                    crate::opening_app::Action::Clear | crate::opening_app::Action::Enter
+                ) {
+                    let value = self.adapter.app.opening.query.clone();
+                    self.opening_input
+                        .update(cx, |s, cx| s.set_value(value, window, cx));
+                }
+            }
+            Command::SearchOpening => {
+                let value = self.opening_input.read(cx).value().to_string();
+                if value.len() <= 512 && !value.chars().any(char::is_control) {
+                    let o = &mut self.adapter.app.opening;
+                    o.query = value;
+                    if let Some(b) = &o.book {
+                        o.found = b.search(&o.query);
+                    }
+                    o.scroll = 0;
+                } else {
+                    self.adapter.app.opening.error =
+                        Some("Search requires at most 512 UTF-8 bytes without controls".into());
+                }
+            }
         }
+        if self.adapter.app.screen != Screen::Opening {
+            self.adapter.app.opening.cancel();
+        }
+        if self.adapter.app.screen == Screen::Replay {
+            analysis::sync_replay_panels(&mut self.adapter.app, self.replay_tab);
+        } else if self.adapter.app.screen == Screen::Game {
+            self.adapter.app.analysis.panel = self.game_analysis;
+            self.adapter.app.review.panel = false;
+        }
+        self.adapter.app.poll_analysis();
         self.refresh_replay_rows();
         apply_theme(self.adapter.app.settings.theme, cx);
         cx.notify();
@@ -418,6 +503,11 @@ mod tests {
         for command in [
             Command::Flip,
             Command::Panel,
+            Command::GameAnalysis,
+            Command::Opening(crate::opening_app::Action::Enter),
+            Command::Analysis(crate::analysis_ui::Action::Review(
+                crate::review_ui::ReviewAction::Start,
+            )),
             Command::Continue,
             Command::Intent(Intent::Settings),
             Command::Action(UiAction::Undo),

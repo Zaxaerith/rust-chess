@@ -37,6 +37,14 @@ impl Studio {
                 cx,
             ));
         }
+        tools = tools.child(self.button(
+            "opening-library",
+            crate::opening_ui::words(self.adapter.app.settings.language)[0],
+            Command::Opening(crate::opening_app::Action::Enter),
+            false,
+            !l.busy(),
+            cx,
+        ));
         if l.busy() {
             tools = tools.child(self.button(
                 "cancel-import",

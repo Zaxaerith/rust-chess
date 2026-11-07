@@ -1,4 +1,6 @@
-# RUST CHESS v0.3.0：GPUI M4-A 候选记录
+# RUST CHESS v0.3.0：GPUI M4 候选记录
+
+当前交付阶段为 M4-B，详见文末。本轮用户已明确确认 M4-A 人工验收通过；以下先保留 M4-A 当时的构建与交付记录。
 
 实现与回归日期：2026-11-04；候选核对与交付日期：2026-11-07（Asia/Hong_Kong）。基线为 `661403e853e580637d8876e58aefc40a1b2b7574`，分支 `feat/v0.3.0-gpui`，开始时工作树干净。M3 获得的是用户对 Edit / Analyze 布局的认可，不能视为全部交互通过。本轮仅迁移 Advanced Replay 与 PGN Library；不进入 M4-B / M4-C。
 
@@ -83,3 +85,72 @@ Release 着色器编译曾在沙箱中因 HLSL include 文件读取失败而中�
 ## 未迁移范围
 
 Game Review、优势曲线、Replay 的完整 UCI 面板、Opening Explorer、Puzzle、Repertoire 的 GPUI 页面继续留待后续阶段；本轮不显示它们的占位入口。原 minifb 功能保留。SeaHash 许可证未决项独立保留，未重新审计或绕过正式发行门禁。未创建 ZIP、Push、合并 main、Tag、PR 或 Release。
+
+
+## M4-B 候选（2026-11-07）
+
+本节继承 M4-A 的本地提交 `3e69cd5c1da2b4c629d47c300ac7b239c0e28093`。用户已经人工确认 M4-A 的变化树、注释/NAG、PGN 往返、馆藏操作和布局正常；上文的“尚待人工验收”是当时交付记录。本节只迁移 Game Review、Game / Replay UCI 与 Opening Explorer，未进入 M4-C。开始时分支 `feat/v0.3.0-gpui`、工作树干净。
+
+### 模块与连接
+
+- 新增 `src/gpui/analysis.rs`：从 Study 提取并扩展同一分析面板，供 Game、Study、Replay 使用。时间、Threads、Hash、MultiPV、引擎选择和生命周期均调用原 action；SAN 使用 `poll_analysis` 已验证并缓存的 `variations`，Render 不再解析 PV。
+- 新增 `src/gpui/review.rs`：Replay 的整盘复盘标签、进度、证据、优势曲线和节点导航。曲线复用原 `review_chart::value / point / hit`，使用 GPUI 原生 Canvas 绘制，没有第二个复盘棋盘或评分算法。
+- 新增 `src/gpui/opening.rs`：原 Opening 状态的棋盘、工具栏、搜索、候选着法及统计、关联棋局、后台进度。使用原 `opening_list_len`、Book 和 Stats；虚拟列表只读取现有内存投影，不读 PGN 文件。
+- `NativeAdapter` 正常启动读取既有 `analysis.cfg`（不会自动执行引擎），定时轮询原 `poll_review` 和 `poll_opening`。Opening 使用共用只读棋盘。窗口关闭时协作取消馆藏/开局任务，轮询完成后才进入原有未保存保护；不强制终止用户进程。
+- 从设置恢复对局通过原 `Record::Resume`，先清理保留的 Replay，避免单点 UCI 误用其历史。新增面板命令同样受原有编辑、未保存和关闭模态作用域约束。
+
+没有修改 GPUI Kit 0.8.1 / gpui-pre 0.3.10、Cargo 依赖、Manifest、UCI 协议、评分阈值、开局 CC0 数据或现有 schema。minifb 业务和渲染入口保留。
+
+### 实际接入范围
+
+**整盘复盘**：在 Replay 标签进入。支持开始、暂停、继续、取消，以及失败后重新开始/读取合法缓存；呈现引擎、P0…PN 进度、已完成范围、预算、缓存及引擎错误。默认 500 ms/局面，GPUI 范围按钮限定为 40 / 80 / 160 半回合，最多 161 个局面；旧前端预算控件保持原样。P0 与最终 PN、终局判断、N+1 调度及缓存均由原 Job 处理。
+
+曲线是白方视角的启发式优势，界面明确说明不是胜率。缺失或非 Exact 分数保留曲线缺口，Mate 标记采用不同点尺寸；低深度、Mate、上下界与不完整证据仍按原 Quality / Reason 保留 Unrated。点击曲线或已分析 P 节点调用原 Review Jump，恢复原主线身份后跳转。当前着法展示 Best / Good / Inaccuracy / Mistake / Blunder / Unrated 分类、实战与建议、前后评分、深度、损失及证据原因；逐点可查看最佳 SAN、耗时和终局信息。
+
+**单点 UCI**：Game 顶栏入口，Replay 的 UCI 标签，Study 沿用原入口。可显式选择本地可执行文件、启用/关闭、开始/停止，配置时间/线程/Hash/MultiPV；展示状态、路径、降级警告、错误、深度、白方评分、Mate/Bound、最多三路完整可滚动 SAN PV，选择候选后共用棋盘显示原优势条和箭头。
+
+所有操作使用原持久 Controller，Game Review 拥有引擎时禁止手工搜索和参数调整；RAV 分支禁用单点搜索并显示原限制说明。导航、导入、切换变化、Study 改根或离开后，沿用请求序号、context、revision、FEN/stamp 和 `stop / bestmove / isready` 边界清理过期结果。未下载、安装、自动启动或运行真实外部引擎。
+
+**开局浏览器**：首页和馆藏可进入；初始/上一步/下一步导航、ECO/名称搜索、参考路线选择、真实路径/转置匹配、同局面候选名称、后续着法按原统计排序、关联棋局与 Replay 返回均接入。馆藏 W/D/L 只针对有结果样本计算比例，未完成、非标准 FEN、无样本和参考条目单独标明；参考条目不充作比赛样本。后台构建、进度、取消、缓存命中、过期及错误使用原 worker；前 40 半回合、每盘首次到达、Legal EP 键、快照身份和原子提交机制未改。
+
+1280×720 采用棋盘及紧凑上下文侧栏，沿用 16px 间隔。640×480 时 Game UCI 可切换为整页面板，Replay 和 Opening 用面板切换；新面板、长 PV/名称/路径和顶栏可滚动。长开局行使用虚拟列表、四行摘要及完整提示。实际窗口观感、缩放及焦点仍需用户验收。
+
+`--poc` 保持默认设置、无真实 autosave 和引擎自动启动；馆藏/开局缓存使用进程临时目录。正常模式沿用用户目录和全部已有格式。测试数据仅在忽略的 `target/` 中，未覆盖真实用户数据。
+
+### M4-B 自动化记录
+
+日志位于忽略的 `target/m4b-qa/`。
+
+- 新增三项 NativeAdapter 测试：定时调度 Review、暂停/继续/互斥与手工 PV 的 RAV 隔离；Opening 统计轮询、关联 Replay 返回及关闭取消等待；恢复真实对局时移除旧 Replay 分析目标。另增加一项 GPUI 绑定测试，覆盖在 Review 标签内替换 PGN 后，原业务层重置的面板标志应与保留标签重新一致；隐藏手工分析时清理旧搜索。扩大现有模态测试的命令覆盖，没有复制棋规、PGN 或 UCI 状态机。
+- 受影响测试：3 项通过、0 失败、0 忽略。
+- 最终完整 GPUI Release 回归：261 项通过，0 失败、0 忽略；GPUI / minifb binary harness 与文档测试均通过。包括新增的换谱标签绑定回归及全部既有 Mock UCI 测试。
+- 严格 Clippy：`--locked --offline --all-targets --features gpui -j 2 -- -D warnings` 通过（仅有缓存硬链接回退到复制的环境提示）；`cargo fmt --all --check` 和 `git diff --check` 通过。
+- Windows Release：`cargo build --release --locked --offline --features gpui --bin chess_gpui -j 2` 返回 0。构建前未发现运行中的 GPUI 用户进程，标准输出正常生成，未结束任何用户进程。
+- 最终 EXE 资源/激活上下文检查通过：一份 RT_MANIFEST #1（语言 1033），Common Controls `6.0.0.0`、公钥标记 `6595b64144ccf1df`，Windows 成功解析 v6 程序集；同时保留图标资源。
+
+第一次适配测试编译曾遭遇沙箱中的 Windows 页面文件/mmap 和全局互斥量错误；在沙箱外使用相同离线命令重试后完成编译。随后修正了一项 Mock PV 夹具的起始局面，三个适配测试通过。未执行 cargo clean，Cargo 始终使用 `-j 2`。没有进行真实 GUI 操作、截图或外部引擎试玩。
+
+### M4-B 交付文件
+
+最终标准输出：`C:\MYAPPLY\Code\Rust\chess\target\release\chess_gpui.exe`。
+
+- 文件大小：36,717,056 字节。
+- SHA-256：`1dafad759115ea90e657893ea682f2a81b0ab750fc95f9ed1eed9fb93b8c5931`。
+- 本轮无需采用占用文件的独立候选方式。已有 `chess_gpui-m4a.exe` 仍为上阶段文件，不是 M4-B 候选。
+
+```powershell
+.\target\release\chess_gpui.exe --poc
+```
+
+去掉 `--poc` 使用正常数据目录。编译、自动化和静态 Manifest 检查不代表 M4-B 窗口交互或真实引擎人工验收通过。本节随 M4-B 本地提交保存，完整提交哈希和最终工作树状态在交付回复提供，可用 `git log -1 --format="%H %s"` / `git status --short --branch` 核对。
+
+### M4-B 人工验收
+
+1. 在 Replay UCI 标签选择自己的本地 UCI 引擎并显式启用，验证启用/关闭、参数、MultiPV 1–3、Mate/Bound、长 SAN、候选切换、箭头和优势条。导航、切换 RAV、导入新棋谱、离开/重入后核对旧结果隔离。
+2. 在 Game 和 Study 复用上述面板；Study 改根/导航后核对隔离。RAV 分支应不能开始单点分析。
+3. Replay 整盘复盘开始、暂停、继续、取消、重启，核对 N+1 个局面与终局、160 半回合范围、已完成区间、缓存恢复、未评分缺口和 Unrated 证据。点击曲线和 P 节点，应跳到原主线，真实 Game/棋钟不改变。
+4. 开局搜索、参考路线、转置名称、下一着统计、未完成/无样本/非标准 FEN 提示；构建/取消统计，改变馆藏后确认过期提示。打开关联 Replay 再返回，应保留开局路径、搜索和标签状态。
+5. 带未保存注释切换页面、打开其他棋谱及关闭，验证原保存/导出/放弃/取消保护；统计进行中关闭应先完成取消清理。
+6. 1280×720、640×480 及 Windows DPI 缩放，核对面板切换、长文字、列表、横向顶栏滚动和中文输入。
+
+本轮完成后停止，等待上述人工验收。Puzzle / Repertoire 等 M4-C 页面尚未迁移。SeaHash 未决许可独立保留；没有重新进行全量来源审计，没有放宽发行门禁、制作 ZIP、Push、合并、创建 Tag、PR 或 Release。

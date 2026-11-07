@@ -73,6 +73,186 @@ mod m4_tests {
     }
 }
 
+#[cfg(test)]
+mod m4b_tests {
+    use super::*;
+    use crate::{
+        analysis_ui::Action as A,
+        review_ui::ReviewAction as R,
+        uci::{Controller, Report, Status},
+        uci_protocol::{Bound, Info, Score},
+    };
+    use std::{
+        sync::{Arc, Mutex},
+        time::Duration,
+    };
+
+    #[test]
+    fn native_timer_schedules_review_then_clears_manual_pv_on_rav_navigation() {
+        let mut a = NativeAdapter::new(true);
+        let live = a.app.pos.clone();
+        let clocks = a.app.clocks;
+        a.app
+            .import_annotated_bytes(b"1. e4 (1. d4 d5) e5 *")
+            .unwrap();
+        let report = Arc::new(Mutex::new(Report {
+            status: Status::Ready,
+            multipv: 1,
+            requested_multipv: 1,
+            engine_key: "native-mock".into(),
+            ..Report::default()
+        }));
+        a.app.analysis.controller = Some(Controller::with_test_report(report.clone()));
+        a.analysis_action(A::Review(R::Open));
+        a.analysis_action(A::Review(R::Start));
+        a.tick();
+        assert!(a.app.review.job.as_ref().unwrap().pending());
+        {
+            let mut r = report.lock().unwrap();
+            r.status = Status::Complete;
+            r.request = Some(a.app.analysis.sequence);
+            r.best = Some("e2e4".into());
+            r.info = Info {
+                depth: Some(12),
+                score: Some((Score::Cp(20), Bound::Exact)),
+                ..Info::default()
+            };
+        }
+        a.tick();
+        assert_eq!(a.app.review.job.as_ref().unwrap().done(), 1);
+        a.analysis_action(A::Review(R::Pause));
+        a.analysis_action(A::Analyze);
+        assert!(
+            a.app
+                .analysis
+                .error
+                .as_ref()
+                .unwrap()
+                .contains("owns engine")
+        );
+        a.analysis_action(A::Review(R::Resume));
+        a.analysis_action(A::Review(R::Cancel));
+        assert_eq!(a.app.review.job.as_ref().unwrap().done(), 1);
+        a.analysis_action(A::Review(R::Back));
+        a.app.handle_record_action(crate::records_ui::Action::First);
+        a.app.analysis.panel = true;
+        a.analysis_action(A::Analyze);
+        {
+            let mut r = report.lock().unwrap();
+            r.request = Some(a.app.analysis.sequence);
+            r.lines[0] = Some(Info {
+                pv: Some(vec!["e2e4".into()]),
+                depth: Some(12),
+                score: Some((Score::Cp(20), Bound::Exact)),
+                ..Info::default()
+            });
+        }
+        a.tick();
+        assert!(a.view().analysis.arrow.is_some());
+        let branch = a
+            .app
+            .records
+            .replay
+            .as_ref()
+            .unwrap()
+            .tree
+            .nodes
+            .iter()
+            .position(|n| n.san == "d4")
+            .unwrap();
+        a.app
+            .handle_advanced_action(crate::advanced_app::Action::Node(branch));
+        a.tick();
+        assert!(a.app.analysis.report.lines.iter().all(Option::is_none));
+        assert!(a.view().analysis.arrow.is_none());
+        a.analysis_action(A::Analyze);
+        assert!(a.app.analysis.error.is_some());
+        assert_eq!(a.app.pos, live);
+        assert_eq!(a.app.clocks, clocks);
+        for _ in 0..4 {
+            a.analysis_action(A::Review(R::Limit));
+            assert!(a.app.review.options.max_plies <= 160);
+        }
+    }
+
+    #[test]
+    fn native_opening_poll_preserves_replay_return_and_waits_for_cancel_on_close() {
+        let mut a = NativeAdapter::new(true);
+        let root = std::env::current_dir()
+            .unwrap()
+            .join("target/m4b-qa/tests")
+            .join(format!(
+                "opening-{}-{}",
+                std::process::id(),
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos()
+            ))
+            .join("library-v1");
+        let mut lib = crate::library::Library::open(root.clone()).unwrap();
+        lib.add(&crate::pgn::import_annotated(b"1. e4 e5 1-0").unwrap())
+            .unwrap();
+        a.app.library.root = Some(root);
+        a.app.library.store = Some(lib);
+        let live = a.app.pos.clone();
+        let clocks = a.app.clocks;
+        a.app
+            .handle_opening_action(crate::opening_app::Action::Enter);
+        let until = Instant::now() + Duration::from_secs(10);
+        while a.app.opening.busy() {
+            a.tick();
+            assert!(Instant::now() < until);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        a.app
+            .handle_opening_action(crate::opening_app::Action::Build);
+        while a.app.opening.busy() {
+            a.tick();
+            assert!(Instant::now() < until);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        assert_eq!(a.app.opening.status, crate::opening_app::Status::Ready);
+        a.app
+            .handle_opening_action(crate::opening_app::Action::Choose(0));
+        let explorer = a.app.opening.position().clone();
+        assert_eq!(a.view().pos, explorer);
+        let query = "test retained".to_string();
+        a.app.opening.query = query.clone();
+        a.app
+            .handle_opening_action(crate::opening_app::Action::Game(0));
+        assert_eq!(a.app.screen, Screen::Replay);
+        a.app.handle_record_action(crate::records_ui::Action::Back);
+        assert_eq!(a.app.screen, Screen::Opening);
+        assert_eq!(a.app.opening.query, query);
+        assert_eq!(*a.app.opening.position(), explorer);
+        a.app
+            .handle_opening_action(crate::opening_app::Action::Build);
+        a.request(Intent::Close);
+        assert!(!a.close_ready);
+        while !a.close_ready {
+            a.tick();
+            assert!(Instant::now() < until);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        assert!(!a.app.opening.busy());
+        assert_eq!(a.app.pos, live);
+        assert_eq!(a.app.clocks, clocks);
+    }
+
+    #[test]
+    fn resume_from_settings_uses_live_game_not_retained_replay_target() {
+        let mut a = NativeAdapter::new(true);
+        a.request(Intent::Start);
+        a.app.import_annotated_bytes(b"1. e4 e5 *").unwrap();
+        a.request(Intent::Settings);
+        assert!(a.app.records.replay.is_some());
+        a.continue_game();
+        assert_eq!(a.app.screen, Screen::Game);
+        assert!(a.app.records.replay.is_none());
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Intent {
     Start,
@@ -100,13 +280,13 @@ pub(crate) struct NativeAdapter {
     pub(crate) modal: Option<Modal>,
     pub(crate) close_ready: bool,
     pub(crate) poc: bool,
-    close_after_import: bool,
+    close_after_tasks: bool,
 }
 
 impl NativeAdapter {
     pub(crate) fn new(poc: bool) -> Self {
         // In POC mode even settings are defaults: no user configuration or
-        // archive is read, and no persistent engine is ever initialized.
+        // archive is read, and no engine is initialized automatically.
         let mut app = if poc {
             App::with_settings(Settings::default())
         } else {
@@ -122,6 +302,7 @@ impl NativeAdapter {
         }
         if !poc {
             app.init_persistence();
+            app.init_analysis();
         }
         let modal = app.records.resume.is_some().then_some(Modal::Resume);
         Self {
@@ -129,7 +310,7 @@ impl NativeAdapter {
             modal,
             close_ready: false,
             poc,
-            close_after_import: false,
+            close_after_tasks: false,
         }
     }
 
@@ -139,6 +320,7 @@ impl NativeAdapter {
         if self.app.screen == Screen::Replay {
             self.app.replay_view(&mut view);
         }
+        self.app.opening_view(&mut view);
         view
     }
 
@@ -157,8 +339,10 @@ impl NativeAdapter {
             return;
         }
         self.app.poll_library();
-        if self.close_after_import && !self.app.library.busy() {
-            self.close_after_import = false;
+        self.app.poll_opening();
+        self.app.poll_review();
+        if self.close_after_tasks && !self.app.library.busy() && !self.app.opening.busy() {
+            self.close_after_tasks = false;
             self.request(Intent::Close);
         }
         self.app.tick_replay_at(Instant::now());
@@ -182,6 +366,21 @@ impl NativeAdapter {
             _ if self.poc => self.dispatch_ephemeral(action),
             _ => self.app.handle_action(action),
         }
+    }
+
+    pub(crate) fn analysis_action(&mut self, action: crate::analysis_ui::Action) {
+        self.app.handle_analysis_action(action);
+        // Native review budget is bounded to the requested 160-ply stage limit.
+        // Keep the legacy budget controls and scoring unchanged.
+        if matches!(
+            action,
+            crate::analysis_ui::Action::Review(crate::review_ui::ReviewAction::Limit)
+        ) && !self.app.review.owns_engine()
+            && self.app.review.options.max_plies > 160
+        {
+            self.app.review.options.max_plies = 40;
+        }
+        self.app.poll_analysis();
     }
 
     fn dispatch_ephemeral(&mut self, action: UiAction) {
@@ -212,10 +411,15 @@ impl NativeAdapter {
         if self.close_ready {
             return;
         }
+        if intent == Intent::Close && self.app.opening.busy() {
+            self.app.opening.cancel();
+            self.close_after_tasks = true;
+            return;
+        }
         if self.app.library.busy() {
             if intent == Intent::Close {
                 self.app.cancel_library_import();
-                self.close_after_import = true;
+                self.close_after_tasks = true;
             }
             return;
         }
@@ -250,6 +454,8 @@ impl NativeAdapter {
         }
         // Closing an untouched startup prompt never writes its existing save.
         if intent == Intent::Close && !self.app.records.has_game {
+            self.app.cancel_review();
+            self.app.cancel_analysis();
             self.modal = None;
             self.close_ready = true;
             return;
@@ -359,15 +565,16 @@ impl NativeAdapter {
         if self.app.records.resume.is_some() {
             self.modal = Some(Modal::Resume);
         } else if self.app.records.has_game {
-            self.app.screen = Screen::Game;
-            self.app.clock_last_tick = Instant::now();
-            self.app.maybe_spawn_ai();
+            self.app
+                .handle_record_action(crate::records_ui::Action::Resume);
         } else {
             self.request(Intent::Start);
         }
     }
 
     fn perform(&mut self, intent: Intent) {
+        self.app.cancel_review();
+        self.app.opening.cancel();
         match intent {
             Intent::Start => self.app.start_game(),
             Intent::New => {

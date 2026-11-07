@@ -68,6 +68,14 @@ impl Studio {
                 true,
                 cx,
             ));
+        actions = actions.child(self.button(
+            "opening-home",
+            crate::opening_ui::words(s.language)[0],
+            Command::Opening(crate::opening_app::Action::Enter),
+            false,
+            true,
+            cx,
+        ));
         div()
             .id("home-scroll")
             .size_full()

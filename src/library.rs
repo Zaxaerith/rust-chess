@@ -358,9 +358,25 @@ impl Library {
             )),
         }
     }
+    #[cfg(test)]
     pub fn import(&mut self, bytes: &[u8], mut progress: impl FnMut(usize)) -> ImportReport {
+        self.import_cancellable(
+            bytes,
+            &std::sync::atomic::AtomicBool::new(false),
+            &mut progress,
+        )
+    }
+    pub fn import_cancellable(
+        &mut self,
+        bytes: &[u8],
+        cancel: &std::sync::atomic::AtomicBool,
+        mut progress: impl FnMut(usize),
+    ) -> ImportReport {
         let mut report = ImportReport::default();
         let result = pgn::import_collection(bytes, |i, game| {
+            if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+                return Err("Import cancelled; completed games retained".into());
+            }
             match self.add(&game) {
                 Ok(Some(_)) => report.added += 1,
                 Ok(None) => report.skipped += 1,

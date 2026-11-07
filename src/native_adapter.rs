@@ -5,6 +5,74 @@ use crate::{
     ui_model::{Screen, Settings, UiAction, ViewState},
 };
 
+#[cfg(test)]
+mod m4_tests {
+    use super::*;
+    #[test]
+    fn replay_view_and_dirty_navigation_never_change_live_game() {
+        let mut adapter = NativeAdapter::new(true);
+        let position = adapter.app.pos.clone();
+        let clocks = adapter.app.clocks;
+        adapter
+            .app
+            .import_annotated_bytes(b"[Result \"*\"]\n\n1. e4 (1. d4 d5) e5 *")
+            .unwrap();
+        adapter
+            .app
+            .handle_advanced_action(crate::advanced_app::Action::Node(2));
+        assert_eq!(
+            adapter.view().pos,
+            *adapter.app.records.replay.as_ref().unwrap().position()
+        );
+        adapter
+            .app
+            .handle_advanced_action(crate::advanced_app::Action::Comment);
+        adapter.app.advanced.editor.as_mut().unwrap().text = "Unicode: 棋谱 α".into();
+        adapter
+            .app
+            .handle_advanced_action(crate::advanced_app::Action::Apply);
+        for intent in [Intent::Settings, Intent::Menu, Intent::Close] {
+            adapter.request(intent);
+            assert!(adapter.app.advanced.pending.is_some());
+            assert!(!adapter.close_ready);
+            assert_eq!(adapter.app.screen, Screen::Replay);
+            adapter
+                .app
+                .handle_advanced_action(crate::advanced_app::Action::CancelExit);
+        }
+        assert_eq!(adapter.app.pos, position);
+        assert_eq!(adapter.app.clocks, clocks);
+    }
+    #[test]
+    fn cancelling_collection_retains_committed_prefix() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let root = std::env::current_dir()
+            .unwrap()
+            .join("target/m4-qa/tests")
+            .join(format!(
+                "{}",
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos()
+            ));
+        std::fs::create_dir_all(&root).unwrap();
+        let mut library = crate::library::Library::open(root.clone()).unwrap();
+        let cancel = AtomicBool::new(false);
+        let report = library.import_cancellable(
+            b"[Result \"*\"]\n\n1. e4 *\n\n[Result \"*\"]\n\n1. d4 *",
+            &cancel,
+            |_| cancel.store(true, Ordering::Relaxed),
+        );
+        assert_eq!(report.added, 1);
+        assert!(report.error.unwrap().contains("cancelled"));
+        assert_eq!(
+            crate::library::Library::open(root).unwrap().entries.len(),
+            1
+        );
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Intent {
     Start,
@@ -32,6 +100,7 @@ pub(crate) struct NativeAdapter {
     pub(crate) modal: Option<Modal>,
     pub(crate) close_ready: bool,
     pub(crate) poc: bool,
+    close_after_import: bool,
 }
 
 impl NativeAdapter {
@@ -43,6 +112,14 @@ impl NativeAdapter {
         } else {
             App::new()
         };
+        if poc {
+            app.library.root = Some(
+                std::env::temp_dir()
+                    .join("rust-chess-poc")
+                    .join(std::process::id().to_string())
+                    .join("library-v1"),
+            );
+        }
         if !poc {
             app.init_persistence();
         }
@@ -52,12 +129,16 @@ impl NativeAdapter {
             modal,
             close_ready: false,
             poc,
+            close_after_import: false,
         }
     }
 
     pub(crate) fn view(&self) -> ViewState {
         let mut view = self.app.view_state(None, false, false, false);
         self.app.workspace_view(&mut view);
+        if self.app.screen == Screen::Replay {
+            self.app.replay_view(&mut view);
+        }
         view
     }
 
@@ -75,6 +156,12 @@ impl NativeAdapter {
             self.app.clock_last_tick = Instant::now();
             return;
         }
+        self.app.poll_library();
+        if self.close_after_import && !self.app.library.busy() {
+            self.close_after_import = false;
+            self.request(Intent::Close);
+        }
+        self.app.tick_replay_at(Instant::now());
         self.app.poll_ai();
         self.app.poll_hint();
         self.app.poll_analysis();
@@ -124,6 +211,28 @@ impl NativeAdapter {
     pub(crate) fn request(&mut self, intent: Intent) {
         if self.close_ready {
             return;
+        }
+        if self.app.library.busy() {
+            if intent == Intent::Close {
+                self.app.cancel_library_import();
+                self.close_after_import = true;
+            }
+            return;
+        }
+        if intent != Intent::Close {
+            let action = match intent {
+                Intent::Start => UiAction::StartGame,
+                Intent::New => UiAction::NewGame,
+                Intent::Menu => UiAction::BackToMenu,
+                Intent::Settings => UiAction::OpenSettings,
+                Intent::Close => unreachable!(),
+            };
+            if self
+                .app
+                .defer_replay_loss(crate::advanced_app::Intent::Ui(action))
+            {
+                return;
+            }
         }
         if intent == Intent::Close
             && self

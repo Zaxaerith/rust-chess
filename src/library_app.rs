@@ -8,7 +8,7 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         Arc,
-        atomic::{AtomicUsize, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
         mpsc::{self, Receiver, TryRecvError},
     },
 };
@@ -52,6 +52,7 @@ pub struct LibraryState {
     pub remove: Option<String>,
     pub notice: Option<String>,
     task: Option<Receiver<(Library, ImportReport)>>,
+    cancel: Arc<AtomicBool>,
     pub progress: Arc<AtomicUsize>,
 }
 pub const RESULTS: [&str; 5] = ["", "*", "1-0", "0-1", "1/2-1/2"];
@@ -187,6 +188,8 @@ impl App {
         self.ensure_library()?;
         let mut store = self.library.store.as_ref().expect("library").clone();
         let path = path.to_path_buf();
+        self.library.cancel.store(false, Ordering::Relaxed);
+        let cancel = self.library.cancel.clone();
         let progress = self.library.progress.clone();
         progress.store(0, Ordering::Relaxed);
         let (tx, rx) = mpsc::sync_channel(1);
@@ -194,7 +197,9 @@ impl App {
             .name("pgn-library-import".into())
             .spawn(move || {
                 let report = match library::read_bounded(&path, crate::pgn::MAX_COLLECTION_BYTES) {
-                    Ok(bytes) => store.import(&bytes, |n| progress.store(n, Ordering::Relaxed)),
+                    Ok(bytes) => store.import_cancellable(&bytes, &cancel, |n| {
+                        progress.store(n, Ordering::Relaxed)
+                    }),
                     Err(e) => ImportReport {
                         failed: 1,
                         error: Some(format!("Read failed: {e}")),
@@ -209,12 +214,25 @@ impl App {
         self.library.error = None;
         Ok(())
     }
+    pub(crate) fn cancel_library_import(&self) {
+        self.library.cancel.store(true, Ordering::Relaxed);
+    }
     pub(crate) fn poll_library(&mut self) {
         let Some(rx) = &self.library.task else {
             return;
         };
         match rx.try_recv() {
             Ok((store, report)) => {
+                if self
+                    .library
+                    .store
+                    .as_ref()
+                    .is_none_or(|current| current.root != store.root)
+                {
+                    self.library.task = None;
+                    self.library.error = Some("Import result belongs to a replaced library".into());
+                    return;
+                }
                 self.library.store = Some(store);
                 self.library.task = None;
                 self.library.refresh();
@@ -449,5 +467,11 @@ impl App {
             self.handle_library_action(Action::Open);
         }
         true
+    }
+}
+
+impl Drop for LibraryState {
+    fn drop(&mut self) {
+        self.cancel.store(true, Ordering::Relaxed);
     }
 }

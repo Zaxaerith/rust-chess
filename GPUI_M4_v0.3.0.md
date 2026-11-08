@@ -1,6 +1,6 @@
 # RUST CHESS v0.3.0：GPUI M4 候选记录
 
-当前交付阶段为 M4-B，详见文末。本轮用户已明确确认 M4-A 人工验收通过；以下先保留 M4-A 当时的构建与交付记录。
+当前交付阶段为 M4-B；2026-11-08 的 Windows 退出修复候选见最后一节，早期 EXE 元数据仅记录当时状态。本轮用户已明确确认 M4-A 人工验收通过；以下先保留 M4-A 当时的构建与交付记录。
 
 实现与回归日期：2026-11-04；候选核对与交付日期：2026-11-07（Asia/Hong_Kong）。基线为 `661403e853e580637d8876e58aefc40a1b2b7574`，分支 `feat/v0.3.0-gpui`，开始时工作树干净。M3 获得的是用户对 Edit / Analyze 布局的认可，不能视为全部交互通过。本轮仅迁移 Advanced Replay 与 PGN Library；不进入 M4-B / M4-C。
 
@@ -154,3 +154,57 @@ Game Review、优势曲线、Replay 的完整 UCI 面板、Opening Explorer、Pu
 6. 1280×720、640×480 及 Windows DPI 缩放，核对面板切换、长文字、列表、横向顶栏滚动和中文输入。
 
 本轮完成后停止，等待上述人工验收。Puzzle / Repertoire 等 M4-C 页面尚未迁移。SeaHash 未决许可独立保留；没有重新进行全量来源审计，没有放宽发行门禁、制作 ZIP、Push、合并、创建 Tag、PR 或 Release。
+
+
+## M4-B Windows 退出修复候选（2026-11-08）
+
+基线 `3d22e8ec4ba5800d59a9b3739f6c5ef974b2d226`，开始时工作树干净。本轮只处理窗口与进程退出生命周期，不进入 M4-C。用户反馈此前窗口消失但进程残留；本轮只读检查时未发现仍在运行的 `chess_gpui`，没有可据以确认原残留进程阻塞点的线程栈。
+
+### 已确认的代码问题与证据边界
+
+旧实现的 `on_window_should_close` 在授权后返回 `true`，同时轮询任务又按 `close_ready` 执行 `remove_window()`。锁定的 gpui-pre-windows 0.3.10 源码中，返回 true 会进入原生默认销毁；随后 `WM_DESTROY` 的 close 回调也会请求 GPUI 移除窗口，平台窗口 Drop 仍会调度销毁。这条路径有重复销毁风险，与 [上游 #66369](https://github.com/zed-industries/zed/issues/66369) 描述一致。旧 Shell 的显式 `cx.quit()` 又与该平台 GPUI 的默认最后窗口退出逻辑重复。
+
+[上游 #66382](https://github.com/zed-industries/zed/issues/66382) 报告相同依赖版本在窗口移除后，主线程可能卡在 Application/AppCell 销毁阶段；其维护者仍要求完整线程栈确认原因。不能仅凭用户看到窗口消失就断言 Rust Chess 命中了该死锁。当前 [GPUI Kit Window Guide](https://gpui-kit.com/docs/window/) 的窗口生命周期建议与本地锁定版本源码一并核对；本轮 API 以本地 0.8.1 / 0.3.10 为准，没有采用文档站后续版本的新 API。
+
+### 修复范围
+
+1. 平台关闭回调只同步编辑缓冲并提出原 `Intent::Close`，始终返回 false；取消、未保存确认和保存失败期间窗口保留。
+2. 只有授权后的定时任务可移除窗口。移除前通过 `finish_close` 非阻塞轮询当前及 retired UCI Controller，使用原 close/finished/shutdown 回收，避免把 UCI 等待留到 GPUI Entity 销毁阶段；不改协议期限或创建新控制器。
+3. 移除后立即结束轮询任务；授权关闭后禁止界面继续提交新动作。使用原生 `QuitMode::LastWindowClosed` 作为唯一最后窗口退出机制，关闭观察者只记录阶段，不再次调用 `cx.quit()`。
+4. 没有增加 `process::exit`、强制应用退出计时器或依赖源码补丁，没有升级框架。真实存档和所有 schema 保持原样。
+
+各任务的检查结果：Review 仍先取消并按原规则保存合法缓存；Opening 原有关闭等待会取消并轮询到线程 join 完成；Library 原有关闭等待取消并接收导入结果。Pleco 的固定深度任务本来是无 JoinHandle 的分离线程，原 generation/receiver 失效机制阻止迟到落子，本轮未重写搜索或添加强制中止；这类线程本身不能解释正常 main 返回后进程仍长期存在。GPUI ticker 本轮改为显式停止；UCI 不再依赖 Analysis Drop 才执行回收。
+
+### 分阶段诊断
+
+可选环境变量 `RUST_CHESS_EXIT_LOG` 指向用户指定日志文件，未设置时不写日志。日志只追加 PID 和固定阶段名称，不记录棋局、路径或配置。父目录须已存在。
+
+```powershell
+$env:RUST_CHESS_EXIT_LOG = Join-Path $PWD 'target/m4b-exit-qa/manual-exit.log'
+.\target\release\chess_gpui.exe --poc
+```
+
+关注同一个 PID 的阶段：
+
+| 最后阶段 | 含义与下一步 |
+| --- | --- |
+| close_requested | 仍可能在确认、保存失败或等待导入/开局取消；窗口此时应保留 |
+| close_authorized | 已授权，但尚未完成受管理的引擎清理 |
+| managed_cleanup_complete | 已发出唯一窗口移除请求，继续看 GPUI 是否完成移除 |
+| last_window_closed | GPUI 窗口表为空；接着应由原生 LastWindowClosed 模式退出消息循环 |
+| platform_loop_stopped | Windows 消息循环已结束，进入 GPUI shutdown；若没有后续返回标志，需要进一步采集线程栈区分销毁阻塞，不能归因于窗口未关闭 |
+| application_run_returned | Application::run 和其拥有对象的销毁已返回；main 随即正常返回 |
+
+另有 `studio_dropped` 标志帮助检查 Entity 释放，顺序可能与其他销毁标志交错。阶段缺失必须先排除日志路径不可写；只有日志不能证明具体死锁。如果仍卡在 GPUI shutdown/销毁区间，应采集完整线程栈后再判断 #66382；当前没有证据授权或实现强制退出兜底。
+
+### 本轮验证及文件
+
+- 15 项 NativeAdapter 相关测试通过（0 失败、0 忽略），其中新增一项真实本地 Mock UCI 退出状态回归：关闭取消/保存失败保留状态与引擎；明确放弃后发送 quit 并回收；再次清理保持幂等。
+- 原有 GPUI 模态拦截测试 1 项、UCI 握手/搜索期间回收测试 1 项通过。
+- 格式、严格 Clippy（all-targets / gpui / -D warnings）、差异检查通过。
+- 一次 GPUI Release 增量构建返回 0，未发现用户进程占用，无需独立候选文件。最终 EXE 的单份 Common Controls v6 Manifest、图标及 Windows 激活上下文检查通过。
+- 日志位于忽略的 `target/m4b-exit-qa/`。Cargo 使用 `-j 2`、保留缓存；未重跑全量回归或许可证审计，未自动启动/关闭窗口、截图或运行真实外部引擎。
+
+EXE：`C:\MYAPPLY\Code\Rust\chess\target\release\chess_gpui.exe`；大小 36,727,808 字节；SHA-256：`3a75f9bdcc04f31d8d6a52b301fc8c1eee5a705ac465e19d638d6ca89dabeac1`。此节随独立本地修复提交保存，最终回复提供完整提交哈希。
+
+人工复测：先用上述隔离模式启动一次，手动点 ×，确认该 PID 从任务管理器退出且记录 `application_run_returned`。再在正常模式验证有未保存内容时取消关闭能继续操作，随后保存/放弃可正常退出；有本地引擎时可在搜索期间验证同一流程。真实进程退出尚待人工验证，不能把本轮 CLI 通过当作残留问题已被实际复现并证实消失。未 Push、合并、发布或进入 M4-C。

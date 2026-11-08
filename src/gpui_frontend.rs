@@ -97,6 +97,9 @@ enum ReplayTab {
 }
 
 fn command_allowed(adapter: &NativeAdapter, command: Command) -> bool {
+    if adapter.close_ready {
+        return false;
+    }
     if adapter.app.library.busy() {
         return matches!(command, Command::CancelImport);
     }
@@ -235,6 +238,7 @@ struct Studio {
     had_dialog: bool,
     modal_kind: u8,
     _ticker: Task<()>,
+    closing: bool,
     flipped: bool,
     panel: bool,
     pointer: Point<Pixels>,
@@ -253,31 +257,37 @@ impl Studio {
     fn new(poc: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let weak = cx.weak_entity();
         window.on_window_should_close(cx, move |_, cx| {
-            weak.update(cx, |this, cx| {
+            shell::exit_event("close_requested");
+            let _ = weak.update(cx, |this, cx| {
                 this.sync_note(cx);
                 this.adapter.request(Intent::Close);
                 cx.notify();
-                this.adapter.close_ready
-            })
-            .unwrap_or(false)
+            });
+            // Always veto WM_CLOSE. Only the ticker removes the GPUI window,
+            // after the save guard and managed worker cleanup have completed.
+            false
         });
         let ticker = cx.spawn_in(window, async move |this, cx| {
             loop {
                 cx.background_executor()
                     .timer(Duration::from_millis(16))
                     .await;
-                if this
-                    .update_in(cx, |this, window, cx| {
-                        this.sync_note(cx);
-                        this.adapter.tick();
-                        if this.adapter.close_ready {
-                            window.remove_window();
-                        } else {
-                            cx.notify();
-                        }
-                    })
-                    .is_err()
-                {
+                let keep_running = this.update_in(cx, |this, window, cx| {
+                    this.sync_note(cx);
+                    this.adapter.tick();
+                    if this.adapter.close_ready && !this.closing {
+                        this.closing = true;
+                        shell::exit_event("close_authorized");
+                    }
+                    if this.adapter.finish_close() {
+                        shell::exit_event("managed_cleanup_complete");
+                        window.remove_window();
+                        return false;
+                    }
+                    cx.notify();
+                    true
+                });
+                if !matches!(keep_running, Ok(true)) {
                     break;
                 }
             }
@@ -299,6 +309,7 @@ impl Studio {
             had_dialog: false,
             modal_kind: 0,
             _ticker: ticker,
+            closing: false,
             flipped: false,
             panel: true,
             pointer: Point::default(),
@@ -459,6 +470,11 @@ impl Studio {
         self.refresh_replay_rows();
         apply_theme(self.adapter.app.settings.theme, cx);
         cx.notify();
+    }
+}
+impl Drop for Studio {
+    fn drop(&mut self) {
+        shell::exit_event("studio_dropped");
     }
 }
 fn session_words(language: Language) -> (&'static str, &'static str) {

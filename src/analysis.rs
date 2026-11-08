@@ -443,4 +443,22 @@ impl App {
         }
         ok
     }
+
+    /// Nonblocking native close polling. Join only workers known to have ended;
+    /// protocol stop/quit/kill deadlines remain owned by the existing controller.
+    #[cfg(any(feature = "gpui", test))]
+    pub(crate) fn poll_analysis_shutdown(&mut self) -> bool {
+        let mut ready = true;
+        for slot in [&mut self.analysis.controller, &mut self.analysis.retired] {
+            if let Some(c) = slot {
+                c.close();
+                if c.finished() && c.shutdown() {
+                    *slot = None;
+                } else {
+                    ready = false;
+                }
+            }
+        }
+        ready
+    }
 }

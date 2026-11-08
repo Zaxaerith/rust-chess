@@ -383,6 +383,17 @@ impl NativeAdapter {
         self.app.poll_analysis();
     }
 
+    /// Called only by the native window owner. Authorization and cleanup are
+    /// separate: a cancelled/failed save must never close an engine or window.
+    pub(crate) fn finish_close(&mut self) -> bool {
+        if !self.close_ready {
+            return false;
+        }
+        self.app.invalidate_searches();
+        self.app.cancel_review();
+        self.app.poll_analysis_shutdown()
+    }
+
     fn dispatch_ephemeral(&mut self, action: UiAction) {
         // Shared action handlers intentionally save preferences. The technical
         // POC changes only these preference values in memory; game actions still
@@ -644,6 +655,53 @@ mod tests {
         let mut adapter = NativeAdapter::new(true);
         adapter.request(Intent::Start);
         adapter
+    }
+
+    #[test]
+    fn native_close_waits_for_authorization_then_reaps_engine_without_losing_failed_save() {
+        let mut adapter = started();
+        let (config, dir) = crate::uci_tests::fixture("hold");
+        adapter.app.analysis.config = config;
+        adapter.app.enable_analysis().unwrap();
+        crate::uci_tests::ready(adapter.app.analysis.controller.as_ref().unwrap());
+        adapter.app.request_analysis().unwrap();
+        crate::uci_tests::wait(adapter.app.analysis.controller.as_ref().unwrap(), |r| {
+            r.status == crate::uci::Status::Searching
+        });
+        let position = adapter.app.pos.clone();
+
+        adapter.request(Intent::Close);
+        assert!(!adapter.finish_close());
+        adapter.resolve(Decision::Cancel);
+        assert!(!adapter.finish_close());
+        assert!(adapter.app.analysis.controller.is_some());
+
+        adapter.poc = false;
+        let blocked = dir.join("blocked-save-directory");
+        std::fs::create_dir_all(&blocked).unwrap();
+        adapter.app.records.save_path = Some(blocked.clone());
+        adapter.request(Intent::Close);
+        adapter.resolve(Decision::Save);
+        assert!(adapter.app.records.save_error.is_some());
+        assert!(!adapter.finish_close());
+        assert!(adapter.modal.is_some());
+        assert!(adapter.app.analysis.controller.is_some());
+        assert_eq!(adapter.app.pos, position);
+        assert!(blocked.is_dir());
+
+        adapter.resolve(Decision::Discard);
+        let until = Instant::now() + std::time::Duration::from_secs(6);
+        while !adapter.finish_close() {
+            assert!(Instant::now() < until, "native cleanup did not finish");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert!(adapter.app.analysis.controller.is_none());
+        assert!(adapter.finish_close());
+        assert!(
+            std::fs::read_to_string(dir.join("commands.log"))
+                .unwrap()
+                .contains("quit\n")
+        );
     }
 
     #[test]

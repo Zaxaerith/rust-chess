@@ -329,7 +329,9 @@ impl Render for Studio {
 
 /// Interactive entry point, deliberately never invoked by automated tests.
 pub(super) fn run(poc: bool) {
+    exit_event("application_run_enter");
     gpui_kit::application()
+        .with_quit_mode(QuitMode::LastWindowClosed)
         .with_assets(gpui_kit::assets::Assets)
         .run(move |cx| {
             gpui_kit::init(cx);
@@ -339,8 +341,14 @@ pub(super) fn run(poc: bool) {
             });
             cx.on_window_closed(|cx, _| {
                 if cx.windows().is_empty() {
-                    cx.quit();
+                    exit_event("last_window_closed");
                 }
+            })
+            .detach();
+            cx.on_app_quit(|_| {
+                // Windows invokes this after its message loop has stopped.
+                exit_event("platform_loop_stopped");
+                async {}
             })
             .detach();
             gpui_kit::open_window(
@@ -363,4 +371,20 @@ pub(super) fn run(poc: bool) {
             .expect("GPUI window initialization failed");
             cx.activate(true);
         });
+    exit_event("application_run_returned");
+}
+
+/// Opt-in stage markers only; never logs positions, paths or user data.
+pub(super) fn exit_event(event: &str) {
+    use std::io::Write;
+    let Some(path) = std::env::var_os("RUST_CHESS_EXIT_LOG") else {
+        return;
+    };
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+    {
+        let _ = writeln!(file, "pid={} {event}", std::process::id());
+    }
 }

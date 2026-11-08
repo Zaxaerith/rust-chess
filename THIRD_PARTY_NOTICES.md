@@ -9,9 +9,8 @@
 | pleco | 0.5 | MIT | https://github.com/pleco-rs/Pleco |
 | chasolver | 3.0.0 | MIT | https://github.com/miguel-ambrona/chasolver |
 | chess | 3.2.0 | MIT | https://github.com/jordanbray/chess |
-| minifb | 0.27 | MIT OR Apache-2.0 | https://github.com/emoon/minifb |
-| png | 0.17 | MIT OR Apache-2.0 | https://github.com/image-rs/image-png |
-| ab_glyph | 0.2 | Apache-2.0 | https://github.com/alexheretic/ab-glyph |
+| GPUI Kit | 0.8.1 | Apache-2.0；图标另见原始许可 | https://github.com/longbridge/gpui-kit |
+| gpui-pre | 0.3.10 | Apache-2.0 | https://github.com/zed-industries/zed |
 | winapi | 0.3 | MIT/Apache-2.0 | https://github.com/retep998/winapi-rs |
 
 ## 素材
@@ -34,12 +33,12 @@
 - 六套棋盘皮肤为本项目自行定义的纯色调色板，未复制 Lichess 的 AGPL 棋盘纹理。
 - 运行时使用 Windows 系统字体渲染拉丁、西里尔及中日韩文字，字体不随项目分发。
 
-## v0.3.0 GPUI 开发候选依赖
+## v0.3.0 GPUI RC 依赖
 
-- 可选 `gpui` 前端采用 `gpui-kit =0.8.1`，其 GPUI 核心及平台初始化来自同批 `gpui-pre =0.3.10` / `gpui-pre-platform =0.3.10`。Kit 是 Longbridge 的第三方组件库，底层 GPUI 来自 Zed；没有同时链接另一版本的 GPUI 核心，也没有启用 GPUI Fast、WebView 或 JavaScript Shell。
+- 唯一正式前端采用 `gpui-kit =0.8.1`，其 GPUI 核心及平台初始化来自同批 `gpui-pre =0.3.10` / `gpui-pre-platform =0.3.10`。Kit 是 Longbridge 的第三方组件库，底层 GPUI 来自 Zed；没有同时链接另一版本的 GPUI 核心，也没有启用 GPUI Fast、WebView 或 JavaScript Shell。
 - GPUI、Kit、Base 与 Component 的代码采用 Apache-2.0。Kit 默认图标包另含 Lucide 的 ISC 声明及其 Feather 衍生图标的 MIT 声明，不能仅以图标包 Cargo 元数据中的 Apache-2.0 替代这些素材许可。收集器保留原始 `LICENSE-LUCIDE`。
-- 新旧前端的 Windows 运行及构建依赖由 `cargo metadata --locked --offline --all-features --filter-platform x86_64-pc-windows-msvc` 的可达图共同收集，共 497 个第三方包，实际版本及原始许可字节见 [依赖索引](LICENSES/dependencies/INDEX.md)。缺少上游原文时仍须核实来源，不自动忽略或仅复制其他项目的 MIT 版权声明。
-- **SeaHash 4.1.0 许可原件仍待人工审查，VerifyOnly 保持阻断。** 精确发布包与对应官方源码均只有 MIT 声明，未取得独立版权/许可原件。标准 MIT 模板仅供参考，不作为验收通过依据。证据及其他补充原件说明见 [GPUI 许可核实记录](LICENSES/upstream/GPUI_LICENSE_REVIEW.md)。当前为本地开发候选，不创建发行包。
+- 单一 GPUI 的 Windows 运行及构建依赖由 Cargo 锁定的实际可达图收集，共 493 个第三方包，排除仅测试使用的 dev 依赖；实际版本和许可原始字节见[依赖索引](LICENSES/dependencies/INDEX.md)。没有 minifb 运行时依赖，历史像素绘制夹具仅测试编译。
+- **SeaHash 4.1.0 同版本分发证据已核实**：原发布包的 MIT 声明、作者和源码提交保持原件；Debian 4.1.0-1 的 copyright 提供版权归属及完整 MIT 条款，原始归档 SHA-256 与 Cargo.lock 完全一致。分发证据明确标为 Debian 记录，标准 SPDX MIT 模板仍只是参考，没有伪造上游独立许可证。来源、哈希和证据边界见[核实记录](LICENSES/upstream/GPUI_LICENSE_REVIEW.md)。未知/被改写证据继续阻断正式门禁，不提供 QA 豁免。
 - GPUI 客户端继续复用既有棋子 PNG、品牌 Logo 与 Windows 系统字体；没有引入或分发 Kit 演示项目的字体。
 
 

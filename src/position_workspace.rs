@@ -1,6 +1,8 @@
 //! Independent study line, guarded app integration and optional explicit recovery.
+#[cfg(test)]
+use crate::Key;
 use crate::{
-    App, Chess, Color, Key, Move, Position, Role, Screen, Square,
+    App, Chess, Color, Move, Position, Role, Screen, Square,
     advanced_app::Intent,
     fen,
     game_record::GameRecord,
@@ -105,6 +107,13 @@ pub struct Input {
     pub cursor: usize,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "Shared action vocabulary retained for historical regression adapters"
+    )
+)]
 pub enum Action {
     Enter,
     FromCurrent,
@@ -810,6 +819,7 @@ impl App {
         v.suggestion = None;
         v.search_failed = false;
     }
+    #[cfg(test)]
     pub(crate) fn workspace_keys(&mut self, keys: &[Key], chars: &[char], ctrl: bool) -> bool {
         if self.screen != Screen::PositionWorkspace {
             return false;

@@ -1,12 +1,12 @@
 # 更新日志
 
-## v0.3.0 开发计划 — GPUI M0–M2 候选（未发布）
+## v0.3.0 RC — 2026-11-08（未发布，等待 RC 人工验收）
 
-- 新增固定 GPUI Kit 0.8.1 / GPUI 0.3.10 快照的 Windows 原生前端；通过可选 `gpui` feature 和 `chess_gpui` binary 与旧 minifb 客户端并存。
-- 提取共享 App、通用动作与只读视图，复用现有 shakmaty、Pleco、棋钟、存档和 UCI 业务；原 239 项测试保留。
-- 接入首页、原生对局棋盘与基础设置，支持合法点击/拖动、升变、悔棋、棋钟、恢复存档及保存失败关闭保护；新增无用户数据的 `--poc` 模式。
-- Position Editor / Study 与高级功能继续由旧客户端提供，等待 M2 人工验收后分阶段迁移。具体构建、许可证和验收边界见 `GPUI_M0_M2_v0.3.0.md`。
-- 不改正式版本号，不创建本地发行包或远端发行。
+- GPUI 成为唯一正式 GUI，默认 cargo run / chess_rust.exe 与发行 rust-chess.exe 使用同一原生入口。移除 minifb 启动器、依赖、可选前端 feature 和重复 binary；历史像素代码仅作为离屏测试夹具保留。
+- 完成 M0–M4 界面迁移：对局与完整设置、Position Editor / Study、Advanced Replay / PGN Library、UCI / Game Review / Opening Explorer、Puzzle / Repertoire。复用原棋规、PGN/FEN、训练及持久化，不新增数据 schema 或训练算法。
+- 保留单控制器 UCI 隔离、未保存确认、Windows Common Controls v6 / PerMonitorV2 / 图标，以及已人工确认的最后窗口正常退出流程。
+- SeaHash 4.1.0 许可采用原发布 MIT 声明和 Debian 4.1.0-1 版权/完整条款证据；原始源码归档 SHA-256 与 Cargo.lock 一致，保留来源、校验和及防篡改回归，不将第三方记录冒充上游 LICENSE。正式门禁无 QA 豁免。
+- 本地只交付 RC EXE 与 VerifyOnly 结果；云端 ZIP/正式 v0.3.0 发布须待 RC 人工通过及后续授权。详细证据见 docs/GPUI_M5_v0.3.0.md。
 
 ## v0.2.9 — 2026-10-29（已发布）
 

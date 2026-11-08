@@ -426,12 +426,14 @@ impl App {
             arrow,
         }
     }
+    #[cfg(test)]
     pub(crate) fn analysis_san(&self, text: &str) -> Option<String> {
         self.analysis
             .target
             .as_ref()
             .and_then(|t| uci_protocol::legal_move(&t.position, text).ok().flatten())
     }
+    #[cfg(test)]
     pub(crate) fn shutdown_analysis(&mut self) -> bool {
         self.cancel_review();
         let mut ok = true;
@@ -446,7 +448,6 @@ impl App {
 
     /// Nonblocking native close polling. Join only workers known to have ended;
     /// protocol stop/quit/kill deadlines remain owned by the existing controller.
-    #[cfg(any(feature = "gpui", test))]
     pub(crate) fn poll_analysis_shutdown(&mut self) -> bool {
         let mut ready = true;
         for slot in [&mut self.analysis.controller, &mut self.analysis.retired] {

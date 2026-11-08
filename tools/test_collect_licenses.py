@@ -27,24 +27,30 @@ class FrontendDependencyTests(unittest.TestCase):
         licenses.enforce_review_gate([reviewed])
         with self.assertRaisesRegex(RuntimeError, 'seahash 4.1.0'):
             licenses.enforce_review_gate([reviewed, pending])
+        with self.assertRaises(RuntimeError):
+            licenses.enforce_review_gate([dict(reviewed, review_status='unknown')])
 
-    def test_optional_frontend_is_enabled_and_walked_without_other_platform_packages(self):
+    def test_default_gpui_graph_excludes_dev_only_and_other_platform_packages(self):
         graph = {'resolve': {'root': 'app', 'nodes': [
-            {'id': 'app', 'dependencies': ['legacy', 'gpui-kit']},
-            {'id': 'legacy', 'dependencies': ['shared']},
-            {'id': 'gpui-kit', 'dependencies': ['gpui-pre', 'shared']},
-            {'id': 'gpui-pre', 'dependencies': []},
-            {'id': 'shared', 'dependencies': []},
-            {'id': 'other-platform', 'dependencies': []},
+            {'id': 'app', 'deps': [
+                {'pkg': 'gpui-kit', 'dep_kinds': [{'kind': None}]},
+                {'pkg': 'pixel-fixture', 'dep_kinds': [{'kind': 'dev'}]}]},
+            {'id': 'gpui-kit', 'deps': [
+                {'pkg': 'gpui-pre', 'dep_kinds': [{'kind': None}]},
+                {'pkg': 'shared', 'dep_kinds': [{'kind': 'build'}]}]},
+            {'id': 'gpui-pre', 'deps': []},
+            {'id': 'shared', 'deps': []},
+            {'id': 'pixel-fixture', 'deps': []},
+            {'id': 'other-platform', 'deps': []},
         ]}}
         with patch.object(licenses.subprocess, 'check_output', return_value=json.dumps(graph).encode()) as cargo:
             selected = licenses.dependency_closure(licenses.dependency_metadata())
         args = cargo.call_args.args[0]
-        self.assertIn('--all-features', args)
+        self.assertNotIn('--all-features', args)
         self.assertIn('--locked', args)
         self.assertIn('--offline', args)
         self.assertEqual(args[args.index('--filter-platform') + 1], 'x86_64-pc-windows-msvc')
-        self.assertEqual(selected, {'app', 'legacy', 'gpui-kit', 'gpui-pre', 'shared'})
+        self.assertEqual(selected, {'app', 'gpui-kit', 'gpui-pre', 'shared'})
 
 
 class FrontendOriginalTests(unittest.TestCase):
@@ -140,6 +146,52 @@ class FrontendOriginalTests(unittest.TestCase):
             self.verify()
 
 
+class SeaHashEvidenceTests(unittest.TestCase):
+    def test_exact_version_evidence_and_tampering_fail_closed(self):
+        metadata = licenses.dependency_metadata()
+        package = next(p for p in metadata['packages'] if p['name'] == 'seahash')
+        folder = Path(package['manifest_path']).parent
+        sources, proof = licenses.verified_seahash_sources(package, folder)
+        self.assertEqual(proof['review_status'], 'verified-distribution-evidence')
+        self.assertIn('not a fabricated upstream LICENSE', proof['note'])
+        self.assertTrue(any(p.name.endswith('-debian-copyright') for p in sources))
+        parent = licenses.ROOT / 'target/license-tests'
+        parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=parent) as temporary:
+            root = Path(temporary)
+            shutil.copytree(licenses.ROOT / 'LICENSES/upstream', root / 'LICENSES/upstream')
+            shutil.copyfile(licenses.ROOT / 'Cargo.lock', root / 'Cargo.lock')
+            fixture_crate = root / 'crate'
+            fixture_crate.mkdir()
+            for filename in ['Cargo.toml.orig', '.cargo_vcs_info.json']:
+                shutil.copyfile(folder / filename, fixture_crate / filename)
+            licenses.verified_seahash_sources(package, fixture_crate, root)
+            for relative in ['seahash-4.1.0-debian-copyright', 'rust-seahash_4.1.0-1.dsc',
+                             'rust-seahash_4.1.0-1.debian.tar.xz', 'seahash-4.1.0-license-evidence.json']:
+                path = root / 'LICENSES/upstream' / relative
+                original = path.read_bytes()
+                path.write_bytes(original + b'changed')
+                with self.assertRaises(RuntimeError):
+                    licenses.verified_seahash_sources(package, fixture_crate, root)
+                path.write_bytes(original)
+            for field, value in [('version', '4.1.1'), ('license', 'GPL-3.0')]:
+                other = dict(package, **{field: value})
+                with self.assertRaises(RuntimeError):
+                    licenses.verified_seahash_sources(other, fixture_crate, root)
+            for filename in ['Cargo.toml.orig', '.cargo_vcs_info.json']:
+                path = fixture_crate / filename
+                original = path.read_bytes()
+                path.write_bytes(original.replace(b'4.1.0', b'4.1.1') if filename == 'Cargo.toml.orig'
+                                 else json.dumps({'git': {'sha1': '0' * 40}}).encode())
+                with self.assertRaises(RuntimeError):
+                    licenses.verified_seahash_sources(package, fixture_crate, root)
+                path.write_bytes(original)
+            path = root / 'Cargo.lock'
+            path.write_text(path.read_text(encoding='utf-8').replace(proof['crate_checksum_sha256'], '0' * 64), encoding='utf-8')
+            with self.assertRaises(RuntimeError):
+                licenses.verified_seahash_sources(package, fixture_crate, root)
+
+
 class HistoricalLicenseTests(unittest.TestCase):
     def setUp(self):
         parent = licenses.ROOT / 'target/license-tests'
@@ -230,8 +282,8 @@ class LicenseCheckoutTests(unittest.TestCase):
                                          input='\n'.join(files) + '\n', cwd=licenses.ROOT, text=True)
         self.assertTrue(all(line.endswith(': text: unset') for line in output.splitlines()), output)
 
-    def test_windows_autocrlf_checkout_preserves_ab_glyph_license(self):
-        relative = 'LICENSES/dependencies/ab_glyph-0.2.32/LICENSE'
+    def test_windows_autocrlf_checkout_preserves_gpui_kit_license(self):
+        relative = 'LICENSES/dependencies/gpui-kit-0.8.1/gpui-kit-0.8.1-LICENSE-APACHE'
         data = subprocess.check_output(['git', '-c', 'core.autocrlf=true', 'cat-file',
             '--filters', f'--path={relative}', f'HEAD:{relative}'], cwd=licenses.ROOT)
         self.assertNotIn(b'\r\n', data)

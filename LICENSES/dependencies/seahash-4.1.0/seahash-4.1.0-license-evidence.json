@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "package": "seahash",
+  "version": "4.1.0",
+  "license": "MIT",
+  "review_status": "verified-distribution-evidence",
+  "crate_checksum_sha256": "1c107b6f4780854c8b126e228ea8869f4d7b71260f962fefb57b996b8959ba6b",
+  "crate_vcs_commit": "94b632aeac099031c373599313d5b5f0acbbaec0",
+  "manifest_source_url": "https://gitlab.redox-os.org/redox-os/seahash/-/blob/94b632aeac099031c373599313d5b5f0acbbaec0/Cargo.toml",
+  "manifest_orig_sha256": "dd213de338ca98b7ef7a2562bcf4e4214d215d1a8277750a6a72b4e809c8d0dd",
+  "debian_version": "4.1.0-1",
+  "debian_orig_url": "https://deb.debian.org/debian/pool/main/r/rust-seahash/rust-seahash_4.1.0.orig.tar.gz",
+  "debian_orig_sha256": "1c107b6f4780854c8b126e228ea8869f4d7b71260f962fefb57b996b8959ba6b",
+  "copyright_member": "debian/copyright",
+  "copyright_holders": [
+    "2019-2021 ticki <ticki@users.noreply.github.com>",
+    "2019-2021 Tom Almeida <tom@tommoa.me>"
+  ],
+  "note": "Published crate and its exact source commit declare MIT but have no standalone license file. Debian rust-seahash 4.1.0-1 records these copyright holders and full MIT terms. Its original archive is byte-identical to the Cargo.lock crate checksum; its packaging archive and copyright member are verified against the preserved .dsc. These are third-party distribution records, not a fabricated upstream LICENSE. The SPDX template remains reference-only. Debian PGP signature was not independently verified; evidence was retrieved over HTTPS and pinned by SHA-256.",
+  "files": [
+    {
+      "file": "seahash-4.1.0-debian-copyright",
+      "file_sha256": "268296361f3ec03e3dfb8a893c35318226119c818f5e8b7866d209e24beda60f",
+      "source_url": "https://sources.debian.org/data/main/r/rust-seahash/4.1.0-1/debian/copyright",
+      "kind": "third-party-distribution-copyright-and-full-MIT-terms"
+    },
+    {
+      "file": "rust-seahash_4.1.0-1.dsc",
+      "file_sha256": "bc60af49bc098ed417bb8a85bdfe10a1390cb2389a6e5b2130fa0081e8c82f5f",
+      "source_url": "https://deb.debian.org/debian/pool/main/r/rust-seahash/rust-seahash_4.1.0-1.dsc",
+      "kind": "Debian-source-checksums-signature-not-independently-validated"
+    },
+    {
+      "file": "rust-seahash_4.1.0-1.debian.tar.xz",
+      "file_sha256": "bd8490a3aef4cf814241d9eb97527d8476ce15c6b215b976dfe280ac43998f1c",
+      "source_url": "https://deb.debian.org/debian/pool/main/r/rust-seahash/rust-seahash_4.1.0-1.debian.tar.xz",
+      "kind": "Debian-packaging-source-evidence"
+    },
+    {
+      "file": "SPDX-MIT-reference.txt",
+      "file_sha256": "b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5",
+      "source_url": "https://raw.githubusercontent.com/spdx/license-list-data/617f1a78824394ada7525017d98c6fb215aad09b/text/MIT.txt",
+      "kind": "standard-MIT-reference-only"
+    },
+    {
+      "file": "seahash-4.1.0-source-tree.json",
+      "file_sha256": "cfbb13c0a4cbd61b9acef27f6b84841cdec2156eed0332d5e8c355d105487d15",
+      "source_url": "https://gitlab.redox-os.org/api/v4/projects/redox-os%2Fseahash/repository/tree?ref=94b632aeac099031c373599313d5b5f0acbbaec0&per_page=100&recursive=true",
+      "kind": "upstream-exact-source-tree-record"
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 #![windows_subsystem = "windows"]
 
 fn main() {
-    chess_rust::legacy::run();
+    let poc = std::env::args().any(|arg| arg == "--poc");
+    chess_rust::gpui_frontend::run(poc);
 }

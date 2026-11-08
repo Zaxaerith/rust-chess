@@ -82,13 +82,6 @@ mod windows {
                 _thread_bound: PhantomData,
             })
         }
-
-        /// Coalesce repeated close clicks without growing an event queue.
-        pub fn take_request(&self) -> bool {
-            self.request
-                .as_ref()
-                .is_some_and(|request| request.swap(false, Ordering::AcqRel))
-        }
     }
 
     impl Drop for CloseGuard {
@@ -130,9 +123,6 @@ mod windows {
         }
     }
 }
-
-#[cfg(target_os = "windows")]
-pub use windows::CloseGuard;
 
 #[cfg(not(target_os = "windows"))]
 pub struct CloseGuard;

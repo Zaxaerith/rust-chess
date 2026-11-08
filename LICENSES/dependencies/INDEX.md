@@ -1,11 +1,9 @@
 # Locked Windows dependency license texts
 
-Includes runtime and build dependencies for all application features (legacy and GPUI frontends). SPDX alternatives are retained verbatim; all available upstream license/notice files are bundled, including Unicode license conjunctions. **Entries marked BLOCKED are unresolved; this audit inventory is not packaging approval.**
+Includes the sole GPUI application runtime and build dependencies on Windows; excludes dev-only fixtures. SPDX alternatives are retained verbatim; all available upstream license/notice files are bundled, including Unicode license conjunctions. **Entries marked BLOCKED are unresolved; this audit inventory is not packaging approval.**
 
 | Package | Version | License expression | Files | Review / source |
 | --- | --- | --- | --- | --- |
-| ab_glyph | 0.2.32 | Apache-2.0 | [texts](ab_glyph-0.2.32/) |
-| ab_glyph_rasterizer | 0.1.10 | Apache-2.0 | [texts](ab_glyph_rasterizer-0.1.10/) |
 | accesskit | 0.24.1 | MIT OR Apache-2.0 | [texts](accesskit-0.24.1/) | Verified original texts from the exact published-source commit.
 | accesskit_consumer | 0.38.0 | MIT OR Apache-2.0 | [texts](accesskit_consumer-0.38.0/) | Verified original texts from the exact published-source commit.
 | accesskit_windows | 0.34.0 | MIT OR Apache-2.0 | [texts](accesskit_windows-0.34.0/) | Verified original texts from the exact published-source commit.
@@ -219,7 +217,6 @@ Includes runtime and build dependencies for all application features (legacy and
 | memmap2 | 0.9.12 | MIT OR Apache-2.0 | [texts](memmap2-0.9.12/) |
 | mime | 0.3.17 | MIT OR Apache-2.0 | [texts](mime-0.3.17/) |
 | mime_guess | 2.0.5 | MIT | [texts](mime_guess-2.0.5/) |
-| minifb | 0.27.0 | MIT OR Apache-2.0 | [texts](minifb-0.27.0/) |
 | miniz_oxide | 0.8.9 | MIT OR Zlib OR Apache-2.0 | [texts](miniz_oxide-0.8.9/) |
 | moxcms | 0.8.1 | BSD-3-Clause OR Apache-2.0 | [texts](moxcms-0.8.1/) |
 | mucow | 0.1.0 | MIT OR Apache-2.0 | [texts](mucow-0.1.0/) | Upstream manifest offers MIT OR Apache-2.0 but has no license file. Apache-2.0 option selected; canonical Apache text supplied from failure, not represented as a package-authored file. Exact author/license declaration is in Cargo.toml.
@@ -243,7 +240,6 @@ Includes runtime and build dependencies for all application features (legacy and
 | num_cpus | 1.17.0 | MIT OR Apache-2.0 | [texts](num_cpus-1.17.0/) |
 | once_cell | 1.21.4 | MIT OR Apache-2.0 | [texts](once_cell-1.21.4/) |
 | option-ext | 0.2.0 | MPL-2.0 | [texts](option-ext-0.2.0/) |
-| owned_ttf_parser | 0.25.1 | Apache-2.0 | [texts](owned_ttf_parser-0.25.1/) |
 | parking | 2.2.1 | Apache-2.0 OR MIT | [texts](parking-2.2.1/) |
 | parking_lot | 0.12.5 | MIT OR Apache-2.0 | [texts](parking_lot-0.12.5/) |
 | parking_lot_core | 0.9.12 | MIT OR Apache-2.0 | [texts](parking_lot_core-0.9.12/) |
@@ -335,7 +331,7 @@ Includes runtime and build dependencies for all application features (legacy and
 | schemars | 1.2.3 | MIT | [texts](schemars-1.2.3/) |
 | schemars_derive | 1.2.3 | MIT | [texts](schemars_derive-1.2.3/) |
 | scopeguard | 1.2.0 | MIT OR Apache-2.0 | [texts](scopeguard-1.2.0/) |
-| seahash | 4.1.0 | MIT | [texts](seahash-4.1.0/) | **BLOCKED / 人工审查未完成.** The published crate declares MIT and its authors but contains no standalone copyright/permission notice. The exact official source tree also has no license file. The supplied SPDX MIT template is reference text only, not an upstream original or a completed license review. Packaging verification remains blocked.
+| seahash | 4.1.0 | MIT | [texts](seahash-4.1.0/) | Published crate and its exact source commit declare MIT but have no standalone license file. Debian rust-seahash 4.1.0-1 records these copyright holders and full MIT terms. Its original archive is byte-identical to the Cargo.lock crate checksum; its packaging archive and copyright member are verified against the preserved .dsc. These are third-party distribution records, not a fabricated upstream LICENSE. The SPDX template remains reference-only. Debian PGP signature was not independently verified; evidence was retrieved over HTTPS and pinned by SHA-256.
 | semver | 1.0.28 | MIT OR Apache-2.0 | [texts](semver-1.0.28/) |
 | serde | 1.0.229 | MIT OR Apache-2.0 | [texts](serde-1.0.229/) |
 | serde-saphyr | 1.3.0 | MIT OR Apache-2.0 | [texts](serde-saphyr-1.3.0/) |

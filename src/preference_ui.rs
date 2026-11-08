@@ -124,6 +124,7 @@ pub(crate) fn preference_label(item: PreferenceItem, language: Language) -> &'st
     localized(language, zh, tw, en)
 }
 
+#[cfg(test)]
 pub(crate) fn preference_value(
     item: PreferenceItem,
     settings: &Settings,
@@ -434,6 +435,7 @@ fn access_index(policy: AccessPolicy) -> usize {
     }
 }
 
+#[cfg(test)]
 fn access_value(policy: AccessPolicy, language: Language) -> &'static str {
     match policy {
         AccessPolicy::Never => localized(language, "从不", "從不", "Never"),

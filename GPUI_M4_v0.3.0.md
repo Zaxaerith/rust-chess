@@ -1,5 +1,7 @@
 # RUST CHESS v0.3.0：GPUI M4 候选记录
 
+> 历史阶段记录：M5 已收敛为单一 GPUI 入口；本文件中的双前端/旧 EXE 构建命令仅描述当时状态。当前启动与 RC 状态见 [README_ZH](README_ZH.md) 和 [M5 记录](docs/GPUI_M5_v0.3.0.md)。
+
 当前交付阶段为 M4-B；2026-11-08 的 Windows 退出修复候选见最后一节，早期 EXE 元数据仅记录当时状态。本轮用户已明确确认 M4-A 人工验收通过；以下先保留 M4-A 当时的构建与交付记录。
 
 实现与回归日期：2026-11-04；候选核对与交付日期：2026-11-07（Asia/Hong_Kong）。基线为 `661403e853e580637d8876e58aefc40a1b2b7574`，分支 `feat/v0.3.0-gpui`，开始时工作树干净。M3 获得的是用户对 Edit / Analyze 布局的认可，不能视为全部交互通过。本轮仅迁移 Advanced Replay 与 PGN Library；不进入 M4-B / M4-C。

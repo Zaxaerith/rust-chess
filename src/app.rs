@@ -14,9 +14,12 @@ use preferences::{
 };
 use theme::BoardStyle;
 use ui_model::{
-    DropdownKind, Key, PieceAnimView, PreferenceItem, Screen, Settings, SettingsPage, UiAction,
+    DropdownKind, PieceAnimView, PreferenceItem, Screen, Settings, SettingsPage, UiAction,
     ViewState,
 };
+
+#[cfg(test)]
+use ui_model::Key;
 
 struct PieceAnim {
     color: Color,
@@ -105,6 +108,7 @@ struct App {
     settings_page: SettingsPage,
     settings_scroll: usize,
     game_over_at: Option<Instant>,
+    #[cfg(test)]
     started_at: Instant,
     clock_last_tick: Instant,
 }
@@ -181,6 +185,7 @@ impl App {
             settings_page: SettingsPage::Root,
             settings_scroll: 0,
             game_over_at: None,
+            #[cfg(test)]
             started_at: Instant::now(),
             clock_last_tick: Instant::now(),
         }
@@ -1034,10 +1039,10 @@ impl App {
 
     fn view_state(
         &self,
-        mouse: Option<(f32, f32)>,
-        mouse_pressed: bool,
-        mouse_down: bool,
-        mouse_released: bool,
+        _mouse: Option<(f32, f32)>,
+        _mouse_pressed: bool,
+        _mouse_down: bool,
+        _mouse_released: bool,
     ) -> ViewState {
         let now = Instant::now();
         let animations: Vec<PieceAnimView> = self
@@ -1082,84 +1087,34 @@ impl App {
             screen: self.screen,
             settings: self.settings,
             animations,
+            #[cfg(test)]
             resolutions: self.resolutions.clone(),
+            #[cfg(test)]
             refreshes: self.refreshes.clone(),
+            #[cfg(test)]
             open_dropdown: self.open_dropdown,
+            #[cfg(test)]
             dropdown_scroll: self.dropdown_scroll,
+            #[cfg(test)]
             settings_page: self.settings_page,
+            #[cfg(test)]
             settings_scroll: self.settings_scroll,
             game_over_progress,
-            mouse,
-            mouse_pressed,
-            mouse_down,
-            mouse_released,
+            #[cfg(test)]
+            mouse: _mouse,
+            #[cfg(test)]
+            mouse_pressed: _mouse_pressed,
+            #[cfg(test)]
+            mouse_down: _mouse_down,
+            #[cfg(test)]
+            mouse_released: _mouse_released,
             dragging_from: self.dragging_from,
+            #[cfg(test)]
             menu_time: now.duration_since(self.started_at).as_secs_f32(),
             white_clock: self.clocks.white,
             black_clock: self.clocks.black,
             result: self.result,
             search_failed: self.search_error.is_some(),
-        }
-    }
-
-    fn handle_scroll(&mut self, y: f32) {
-        if self.screen == Screen::Repertoire {
-            if !self.repertoire.modal() {
-                self.repertoire.scroll = self
-                    .repertoire
-                    .scroll
-                    .saturating_add_signed(-(y.round() as isize))
-                    .min(999);
-            }
-            return;
-        }
-        if self.screen == Screen::Opening {
-            self.opening.scroll = self
-                .opening
-                .scroll
-                .saturating_add_signed(-(y.round() as isize))
-                .min(self.opening_list_len().saturating_sub(1));
-            return;
-        }
-        if self.screen == Screen::Library {
-            if !self.library.busy() && self.library.remove.is_none() {
-                self.library.scroll = self
-                    .library
-                    .scroll
-                    .saturating_add_signed(-(y.round() as isize))
-                    .min(self.library.visible.len().saturating_sub(1));
-            }
-            return;
-        }
-        if self.advanced_modal() {
-            return;
-        }
-        if self.screen == Screen::Replay {
-            if self.advanced.choices {
-                self.advanced.choice_scroll = self
-                    .advanced
-                    .choice_scroll
-                    .saturating_add_signed(-(y.round() as isize));
-                return;
-            }
-            if let Some(r) = &mut self.records.replay {
-                r.scroll = r
-                    .scroll
-                    .saturating_add_signed(-(y.round() as isize))
-                    .min(r.path_len().saturating_sub(1));
-            }
-            return;
-        }
-        let delta = (y / 3.0).round() as i32;
-        if delta == 0 {
-            return;
-        }
-        if self.open_dropdown.is_some() {
-            let next = self.dropdown_scroll as i32 - delta;
-            self.dropdown_scroll = next.max(0) as usize;
-        } else if self.screen == Screen::Settings {
-            let next = self.settings_scroll as i32 - delta;
-            self.settings_scroll = next.max(0) as usize;
         }
     }
 

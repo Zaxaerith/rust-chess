@@ -1,6 +1,8 @@
 //! Library screen state and a single bounded import worker; no engine ownership.
+#[cfg(test)]
+use crate::Key;
 use crate::{
-    App, Key, Screen,
+    App, Screen,
     advanced_app::Intent,
     library::{self, ImportReport, Library, Sort},
 };
@@ -13,6 +15,13 @@ use std::{
     },
 };
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "Shared action vocabulary retained for historical regression adapters"
+    )
+)]
 pub enum Action {
     Enter,
     Details,
@@ -420,6 +429,7 @@ impl App {
         }
         Ok(())
     }
+    #[cfg(test)]
     pub(crate) fn library_keys(&mut self, keys: &[Key], chars: &[char], ctrl: bool) -> bool {
         if self.screen != Screen::Library {
             return false;

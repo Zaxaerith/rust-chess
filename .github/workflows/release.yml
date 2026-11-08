@@ -16,12 +16,23 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Select Windows SDK resource compiler
+        shell: pwsh
+        run: '"RC=$((Get-Command rc.exe -ErrorAction Stop).Source)" >> $env:GITHUB_ENV'
+
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
+      - name: Fetch locked Windows dependencies for offline evidence checks
+        run: cargo fetch --locked --target x86_64-pc-windows-msvc
+
       - name: Build release
-        run: cargo build --release --locked -j 2
+        run: cargo build --release --locked --bin chess_rust -j 2
 
       - name: Package zip
         shell: pwsh

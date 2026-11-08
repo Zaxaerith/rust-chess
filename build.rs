@@ -15,27 +15,41 @@ fn main() {
 
     // MSVC merges .res inputs with GPUI's existing application manifest. A
     // windres COFF .rsrc object would instead shadow that resource directory.
-    let status = Command::new(&windres)
-        .arg("--input")
-        .arg(&resource_file)
-        .arg("--output")
-        .arg(&resource_object)
-        .arg(if msvc {
-            "--output-format=res"
-        } else {
-            "--output-format=coff"
-        })
-        .status()
-        .unwrap_or_else(|error| panic!("failed to run {:?}: {error}", windres));
+    let status = if let Some(rc) = env::var_os("RC").filter(|_| msvc) {
+        // CI can use the existing Windows SDK rather than installing MinGW.
+        Command::new(&rc)
+            .current_dir(&manifest_dir)
+            .arg("/nologo")
+            .arg("/fo")
+            .arg(&resource_object)
+            .arg(&resource_file)
+            .status()
+            .unwrap_or_else(|error| panic!("failed to run {:?}: {error}", rc))
+    } else {
+        Command::new(&windres)
+            .current_dir(&manifest_dir)
+            .arg("--input")
+            .arg(&resource_file)
+            .arg("--output")
+            .arg(&resource_object)
+            .arg(if msvc {
+                "--output-format=res"
+            } else {
+                "--output-format=coff"
+            })
+            .status()
+            .unwrap_or_else(|error| panic!("failed to run {:?}: {error}", windres))
+    };
 
     assert!(status.success(), "windres failed with status {status}");
     println!("cargo:rustc-link-arg={}", resource_object.display());
-    if msvc && env::var_os("CARGO_FEATURE_GPUI").is_some() {
+    if msvc {
         // GPUI 0.3.10 already supplies RT_MANIFEST #1, including Common Controls
         // v6 and PerMonitorV2. Keep that single manifest; do not generate another.
-        println!("cargo:rustc-link-arg-bin=chess_gpui=/MANIFEST:NO");
+        println!("cargo:rustc-link-arg-bin=chess_rust=/MANIFEST:NO");
     }
     println!("cargo:rerun-if-env-changed=WINDRES");
+    println!("cargo:rerun-if-env-changed=RC");
     println!("cargo:rerun-if-changed={}", resource_file.display());
     println!(
         "cargo:rerun-if-changed={}",

@@ -25,18 +25,29 @@ pub struct ViewState {
     pub screen: Screen,
     pub settings: Settings,
     pub animations: Vec<PieceAnimView>,
+    #[cfg(test)]
     pub resolutions: Vec<(u32, u32)>,
+    #[cfg(test)]
     pub refreshes: Vec<u32>,
+    #[cfg(test)]
     pub open_dropdown: Option<DropdownKind>,
+    #[cfg(test)]
     pub dropdown_scroll: usize,
+    #[cfg(test)]
     pub settings_page: SettingsPage,
+    #[cfg(test)]
     pub settings_scroll: usize,
     pub game_over_progress: f32,
+    #[cfg(test)]
     pub mouse: Option<(f32, f32)>,
+    #[cfg(test)]
     pub mouse_pressed: bool,
+    #[cfg(test)]
     pub mouse_down: bool,
+    #[cfg(test)]
     pub mouse_released: bool,
     pub dragging_from: Option<Square>,
+    #[cfg(test)]
     pub menu_time: f32,
     pub white_clock: Duration,
     pub black_clock: Duration,
@@ -67,6 +78,13 @@ pub enum Screen {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "Shared action vocabulary retained for historical regression adapters"
+    )
+)]
 pub enum SettingsPage {
     Root,
     Board,
@@ -135,6 +153,13 @@ impl Default for Settings {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "Shared action vocabulary retained for historical regression adapters"
+    )
+)]
 pub enum DropdownKind {
     Mode,
     Difficulty,
@@ -147,6 +172,10 @@ pub enum DropdownKind {
 }
 
 #[derive(Clone, Copy, Debug)]
+#[expect(
+    dead_code,
+    reason = "Historical wrappers remain tested alongside direct native actions"
+)]
 pub enum UiAction {
     Record(crate::records_ui::Action),
     StartGame,
@@ -177,6 +206,7 @@ pub enum UiAction {
 
 /// Logical keys consumed by shared commands, independent of window backends.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg(test)]
 pub(crate) enum Key {
     Escape,
     Enter,

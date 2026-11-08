@@ -129,6 +129,7 @@ impl Replay {
         Ok(())
     }
 
+    #[cfg(test)]
     pub fn choices(&self) -> Vec<NodeId> {
         self.tree.nodes[self.node].children.clone()
     }
@@ -196,6 +197,7 @@ impl Replay {
         }
     }
 
+    #[cfg(test)]
     pub fn speed_label(&self) -> &'static str {
         SPEEDS.get(self.speed_index).unwrap_or(&SPEEDS[1]).0
     }

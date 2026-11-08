@@ -1,5 +1,7 @@
 # GPUI M3 — Position Editor & Study Workspace
 
+> 历史阶段记录：M5 已收敛为单一 GPUI 入口；本文件中的双前端/旧 EXE 构建命令仅描述当时状态。当前启动与 RC 状态见 [README_ZH](README_ZH.md) 和 [M5 记录](docs/GPUI_M5_v0.3.0.md)。
+
 日期：2026-10-30  
 分支：`feat/v0.3.0-gpui`  
 基线：`29983b4415793b9b6fa8c469b2907`

@@ -7,9 +7,13 @@ mod analysis_board;
 mod analysis_ui;
 mod annotated_game;
 mod assets;
+#[cfg(test)]
+#[path = "test_support/close_guard.rs"]
 mod close_guard;
 mod display;
 mod fen;
+#[cfg(test)]
+#[path = "test_support/font.rs"]
 mod font;
 mod game;
 mod game_record;
@@ -45,6 +49,8 @@ mod puzzle_tests;
 mod puzzle_ui;
 mod records_app;
 mod records_ui;
+#[cfg(test)]
+#[path = "test_support/render.rs"]
 mod render;
 mod repertoire;
 mod repertoire_app;
@@ -79,12 +85,8 @@ mod review_tests;
 #[cfg(test)]
 mod uci_tests;
 
-#[cfg(feature = "gpui")]
 pub mod gpui_frontend;
-#[cfg(any(feature = "gpui", test))]
 mod gpui_layout;
-pub mod legacy;
-#[cfg(any(feature = "gpui", test))]
 mod native_adapter;
 mod ui_model;
 

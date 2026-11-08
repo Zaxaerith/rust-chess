@@ -318,31 +318,6 @@
       ]
     },
     {
-      "name": "seahash",
-      "version": "4.1.0",
-      "license": "MIT",
-      "crate_checksum_sha256": "1c107b6f4780854c8b126e228ea8869f4d7b71260f962fefb57b996b8959ba6b",
-      "crate_vcs_commit": "94b632aeac099031c373599313d5b5f0acbbaec0",
-      "manifest_source_url": "https://gitlab.redox-os.org/redox-os/seahash/-/blob/94b632aeac099031c373599313d5b5f0acbbaec0/Cargo.toml",
-      "review_status": "manual-review-required",
-      "note": "The published crate declares MIT and its authors but contains no standalone copyright/permission notice. The exact official source tree also has no license file. The supplied SPDX MIT template is reference text only, not an upstream original or a completed license review. Packaging verification remains blocked.",
-      "files": [
-        {
-          "file": "SPDX-MIT-reference.txt",
-          "source_url": "https://raw.githubusercontent.com/spdx/license-list-data/617f1a78824394ada7525017d98c6fb215aad09b/text/MIT.txt",
-          "source_commit": "617f1a78824394ada7525017d98c6fb215aad09b",
-          "file_sha256": "b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5",
-          "git_blob_sha1": "d817195dad53ec992418c28ffca5fbd1cd86502a"
-        },
-        {
-          "file": "seahash-4.1.0-source-tree.json",
-          "source_url": "https://gitlab.redox-os.org/api/v4/projects/redox-os%2Fseahash/repository/tree?ref=94b632aeac099031c373599313d5b5f0acbbaec0&per_page=100&recursive=true",
-          "file_sha256": "cfbb13c0a4cbd61b9acef27f6b84841cdec2156eed0332d5e8c355d105487d15",
-          "git_blob_sha1": "fb420a76a5873c30601e94376b9d7974e03ea3cd"
-        }
-      ]
-    },
-    {
       "name": "simd_helpers",
       "version": "0.1.0",
       "license": "MIT",

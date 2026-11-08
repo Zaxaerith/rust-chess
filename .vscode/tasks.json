@@ -4,7 +4,7 @@
     {
       "label": "cargo build --release - 编译发布版",
       "type": "shell",
-      "command": "cargo build --release",
+      "command": "cargo build --release --locked -j 2",
       "group": {
         "kind": "build",
         "isDefault": true
@@ -14,14 +14,14 @@
     {
       "label": "cargo build - 编译调试版",
       "type": "shell",
-      "command": "cargo build",
+      "command": "cargo build --locked -j 2",
       "group": "build",
       "problemMatcher": ["$rustc"]
     },
     {
       "label": "cargo run --release - 启动游戏",
       "type": "shell",
-      "command": "cargo run --release",
+      "command": "cargo run --release --locked -j 2",
       "group": "build",
       "problemMatcher": ["$rustc"]
     }

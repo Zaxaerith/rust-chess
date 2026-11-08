@@ -99,6 +99,13 @@ impl Language {
 }
 
 #[derive(Clone, Copy, Debug)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "Original translated labels and theme colors are preserved for compatibility"
+    )
+)]
 pub struct Text {
     pub title: &'static str,
     pub subtitle: &'static str,

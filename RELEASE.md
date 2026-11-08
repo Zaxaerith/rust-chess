@@ -1,84 +1,34 @@
-# 发布打包说明
+# Windows RC 验证与云端发行
 
-本项目有两种发布方式：本地手动打包，或利用 GitHub Actions 自动发布。
-两种方式最终都会得到一个包含 `rust-chess.exe` 的 zip 压缩包。
+v0.3.0 当前为未发布 RC，唯一 GUI 为 GPUI。M0–M4 迁移已结束，M4-A/B/C 人工验收已完成；M5 收敛后的正式入口仍等待用户验收。**本地候选和门禁通过不代表已获发布授权。**
 
-## 方式一：本地手动打包
+## 本地验证
 
-1. 在项目根目录运行：
-
-```powershell
-cargo build --release
-```
-
-2. 运行打包脚本：
+在 Windows x64 MSVC 环境中，保留 Cargo 缓存并使用 -j 2：
 
 ```powershell
-.\package.ps1
+cargo fmt --all --check
+cargo clippy --locked --all-targets -j 2 -- -D warnings
+cargo test --release --locked -j 2 -- --test-threads=2
+cargo build --release --locked --bin chess_rust -j 2
+.\package.ps1 -SkipBuild -VerifyOnly
 ```
 
-脚本会自动读取 `Cargo.toml` 里的版本号，把 `target/release/chess_rust.exe`
-连同 `README.md`、`LICENSE` 一起打包到：
+本地产物为 target/release/chess_rust.exe，用户手动运行。SDK 资源编译器可通过 RC 指定（Developer PowerShell 中的 rc.exe），原 windres/WINDRES 入口仍可用；必须保留单份 Common Controls v6 / PerMonitorV2 Manifest 和应用图标。
 
-```text
-dist/rust-chess-<版本号>.zip
-```
+VerifyOnly 校验固定 CC0 数据、493 个锁定 Windows 运行/构建依赖的许可、回归、完整许可输入清单和最终 EXE 资源。任何未知/未决证据、文件改动或遗漏均使门禁失败；无本地 QA 豁免。脚本不创建正式 ZIP 或解压目录，非 CI 的打包请求直接拒绝。
 
-3. 打开 GitHub 仓库的 Releases 页面：
+配置兼容：settings.cfg 仍在 EXE 同目录；RUST_CHESS_DATA_DIR 只覆盖原数据根，不移动该配置。发行 ZIP 不含用户设置、autosave、馆藏、训练记录、测试程序、外部引擎或历史 EXE；更新不清理/迁移用户数据。
 
-   https://github.com/Zaxaerith/rust-chess/releases
+## 经授权的 GitHub Actions 发行
 
-4. 点击 `Draft a new release`。
-5. 填写版本号（例如 `v0.1.0`）、标题和更新说明。
-6. 把 `dist/rust-chess-<版本号>.zip` 拖入 Assets 区域。
-7. 点击 `Publish release`。
+仅在用户亲自验收 RC 并另行明确授权后，由 Luna 操作 GitHub 发布。Codex 本轮不 Push、合并、Tag、创建 Release 或触发工作流。
 
-## 方式二：GitHub Actions 自动发布
+现有 release.yml 的触发条件仍为 v* Tag，且 Tag 必须与 Cargo.toml 版本一致。云端流程：
 
-仓库已包含 `.github/workflows/release.yml`。只要推送一个 `v*` 开头的 tag，
-GitHub 会自动编译 release 版、打包 zip、创建 Release 并附带下载文件。
+1. Windows MSVC x64 / SDK 环境，构建唯一 target/release/chess_rust.exe。
+2. package.ps1 执行同一许可证、数据和 EXE 门禁。
+3. 在 CI 内打包 dist/rust-chess-0.3.0.zip，主程序仍叫 rust-chess.exe，带 README、CHANGELOG、GPL、第三方许可/证据、素材声明和 checksums.sha256。
+4. verify_package.py 检查锁定图、白名单、每个文件和 SHA-256，再由工作流上传 ZIP 到 GitHub Release。
 
-1. 确认 `Cargo.toml` 里的版本号正确，例如：
-
-```toml
-version = "0.1.0"
-```
-
-2. 在项目根目录打 tag 并推送：
-
-```powershell
-git tag v0.1.0
-git push origin v0.1.0
-```
-
-3. 打开仓库的 **Actions** 页面，等待 `release` 工作流跑完。
-4. 打开仓库的 **Releases** 页面，就能看到自动创建的 `v0.1.0` Release，
-   里面带 `rust-chess-0.1.0.zip`。
-5. 可以在 Release 页面点击 `Edit`，补充更新说明后再发布。
-
-## 版本号约定
-
-建议遵循语义化版本：
-
-- `v0.1.0`：第一个可用版本
-- `v0.2.0`：新增功能
-- `v0.2.1`：修复 bug
-- `v1.0.0`：稳定发布
-
-## Release 说明模板
-
-```text
-## 更新内容
-
-- 新增功能一
-- 修复问题一
-- 改进体验一
-
-## 下载
-
-- Windows：rust-chess-<版本号>.zip
-
-## 运行
-
-解压后直接双击 rust-chess.exe 即可，无需安装其他依赖。
-```
+旧 ZIP/目录不得覆盖。构建工作流也执行 VerifyOnly，再上传同一正式 EXE；没有可选旧前端或第二套发布路径。云端从干净 checkout 构建的实际结果只能在获授权执行后记录，静态核对不能冒称已通过云端发行。

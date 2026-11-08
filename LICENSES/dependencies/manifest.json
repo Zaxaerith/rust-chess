@@ -1,47 +1,5 @@
 [
   {
-    "name": "ab_glyph",
-    "version": "0.2.32",
-    "license": "Apache-2.0",
-    "repository": "https://github.com/alexheretic/ab-glyph",
-    "authors": [
-      "Alex Butler <alexheretic@gmail.com>"
-    ],
-    "review_status": "verified-original",
-    "files": [
-      {
-        "path": "LICENSES/dependencies/ab_glyph-0.2.32/LICENSE",
-        "sha256": "a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9"
-      },
-      {
-        "path": "LICENSES/dependencies/ab_glyph-0.2.32/Cargo.toml",
-        "sha256": "57c5cd0f50fb3a5db53511c26a2c47b35597a059643057929430b12994e9f8d0"
-      }
-    ],
-    "note": ""
-  },
-  {
-    "name": "ab_glyph_rasterizer",
-    "version": "0.1.10",
-    "license": "Apache-2.0",
-    "repository": "https://github.com/alexheretic/ab-glyph",
-    "authors": [
-      "Alex Butler <alexheretic@gmail.com>"
-    ],
-    "review_status": "verified-original",
-    "files": [
-      {
-        "path": "LICENSES/dependencies/ab_glyph_rasterizer-0.1.10/LICENSE",
-        "sha256": "a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9"
-      },
-      {
-        "path": "LICENSES/dependencies/ab_glyph_rasterizer-0.1.10/Cargo.toml",
-        "sha256": "054c566cef83c7c0611c8b5ef89ccde66e37455ea160a0c6a633c8a62ecf7ea5"
-      }
-    ],
-    "note": ""
-  },
-  {
     "name": "accesskit",
     "version": "0.24.1",
     "license": "MIT OR Apache-2.0",
@@ -61,7 +19,7 @@
       },
       {
         "path": "LICENSES/dependencies/accesskit-0.24.1/gpui-frontend-provenance.json",
-        "sha256": "9273761da423dd02b9462605eb3ce9b751c162e2c7aff167e949ad17498615e3"
+        "sha256": "1864fd93472c882938ddc36e8c866a6264d4311eb8facf19c5382c651da62449"
       },
       {
         "path": "LICENSES/dependencies/accesskit-0.24.1/.cargo_vcs_info.json",
@@ -117,7 +75,7 @@
       },
       {
         "path": "LICENSES/dependencies/accesskit_consumer-0.38.0/gpui-frontend-provenance.json",
-        "sha256": "9273761da423dd02b9462605eb3ce9b751c162e2c7aff167e949ad17498615e3"
+        "sha256": "1864fd93472c882938ddc36e8c866a6264d4311eb8facf19c5382c651da62449"
       },
       {
         "path": "LICENSES/dependencies/accesskit_consumer-0.38.0/.cargo_vcs_info.json",
@@ -173,7 +131,7 @@
       },
       {
         "path": "LICENSES/dependencies/accesskit_windows-0.34.0/gpui-frontend-provenance.json",
-        "sha256": "9273761da423dd02b9462605eb3ce9b751c162e2c7aff167e949ad17498615e3"
+        "sha256": "1864fd93472c882938ddc36e8c866a6264d4311eb8facf19c5382c651da62449"
       },
       {
         "path": "LICENSES/dependencies/accesskit_windows-0.34.0/.cargo_vcs_info.json",
@@ -3426,7 +3384,7 @@
       },
       {
         "path": "LICENSES/dependencies/gpui-kit-0.8.1/gpui-frontend-provenance.json",
-        "sha256": "9273761da423dd02b9462605eb3ce9b751c162e2c7aff167e949ad17498615e3"
+        "sha256": "1864fd93472c882938ddc36e8c866a6264d4311eb8facf19c5382c651da62449"
       },
       {
         "path": "LICENSES/dependencies/gpui-kit-0.8.1/.cargo_vcs_info.json",
@@ -3474,7 +3432,7 @@
       },
       {
         "path": "LICENSES/dependencies/gpui-kit-assets-0.8.1/gpui-frontend-provenance.json",
-        "sha256": "9273761da423dd02b9462605eb3ce9b751c162e2c7aff167e949ad17498615e3"
+        "sha256": "1864fd93472c882938ddc36e8c866a6264d4311eb8facf19c5382c651da62449"
       },
       {
         "path": "LICENSES/dependencies/gpui-kit-assets-0.8.1/.cargo_vcs_info.json",
@@ -4904,7 +4862,7 @@
       },
       {
         "path": "LICENSES/dependencies/lyon-1.0.19/gpui-frontend-provenance.json",
-        "sha256": "9273761da423dd02b9462605eb3ce9b751c162e2c7aff167e949ad17498615e3"
+        "sha256": "1864fd93472c882938ddc36e8c866a6264d4311eb8facf19c5382c651da62449"
       },
       {
         "path": "LICENSES/dependencies/lyon-1.0.19/.cargo_vcs_info.json",
@@ -4960,7 +4918,7 @@
       },
       {
         "path": "LICENSES/dependencies/lyon_algorithms-1.0.22/gpui-frontend-provenance.json",
-        "sha256": "9273761da423dd02b9462605eb3ce9b751c162e2c7aff167e949ad17498615e3"
+        "sha256": "1864fd93472c882938ddc36e8c866a6264d4311eb8facf19c5382c651da62449"
       },
       {
         "path": "LICENSES/dependencies/lyon_algorithms-1.0.22/.cargo_vcs_info.json",
@@ -5016,7 +4974,7 @@
       },
       {
         "path": "LICENSES/dependencies/lyon_geom-1.0.20/gpui-frontend-provenance.json",
-        "sha256": "9273761da423dd02b9462605eb3ce9b751c162e2c7aff167e949ad17498615e3"
+        "sha256": "1864fd93472c882938ddc36e8c866a6264d4311eb8facf19c5382c651da62449"
       },
       {
         "path": "LICENSES/dependencies/lyon_geom-1.0.20/.cargo_vcs_info.json",
@@ -5072,7 +5030,7 @@
       },
       {
         "path": "LICENSES/dependencies/lyon_path-1.0.19/gpui-frontend-provenance.json",
-        "sha256": "9273761da423dd02b9462605eb3ce9b751c162e2c7aff167e949ad17498615e3"
+        "sha256": "1864fd93472c882938ddc36e8c866a6264d4311eb8facf19c5382c651da62449"
       },
       {
         "path": "LICENSES/dependencies/lyon_path-1.0.19/.cargo_vcs_info.json",
@@ -5128,7 +5086,7 @@
       },
       {
         "path": "LICENSES/dependencies/lyon_tessellation-1.0.23/gpui-frontend-provenance.json",
-        "sha256": "9273761da423dd02b9462605eb3ce9b751c162e2c7aff167e949ad17498615e3"
+        "sha256": "1864fd93472c882938ddc36e8c866a6264d4311eb8facf19c5382c651da62449"
       },
       {
         "path": "LICENSES/dependencies/lyon_tessellation-1.0.23/.cargo_vcs_info.json",
@@ -5370,35 +5328,6 @@
       {
         "path": "LICENSES/dependencies/mime_guess-2.0.5/Cargo.toml",
         "sha256": "aca17af6f0fd2497700e94f764a25862ea41a35629fe4ba6603596213b8e1d88"
-      }
-    ],
-    "note": ""
-  },
-  {
-    "name": "minifb",
-    "version": "0.27.0",
-    "license": "MIT OR Apache-2.0",
-    "repository": "https://github.com/emoon/rust_minifb",
-    "authors": [
-      "Daniel Collin <daniel@collin.com>"
-    ],
-    "review_status": "verified-original",
-    "files": [
-      {
-        "path": "LICENSES/dependencies/minifb-0.27.0/LICENSE",
-        "sha256": "2fefb02c47f56d200e55eebe89ceab3c4749dc08867c400d0561d6570dac473e"
-      },
-      {
-        "path": "LICENSES/dependencies/minifb-0.27.0/LICENSE-APACHE",
-        "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
-      },
-      {
-        "path": "LICENSES/dependencies/minifb-0.27.0/LICENSE-MIT",
-        "sha256": "ad6d10e27d4b204bcba750fc1e9cc4e720cd22fccaef70b2ff7aeed32e279f2c"
-      },
-      {
-        "path": "LICENSES/dependencies/minifb-0.27.0/Cargo.toml",
-        "sha256": "fcf1cfd879e0a71f213f8960b9e762c5e37da99735279fe00b937672136ba8a9"
       }
     ],
     "note": ""
@@ -5973,27 +5902,6 @@
       {
         "path": "LICENSES/dependencies/option-ext-0.2.0/Cargo.toml",
         "sha256": "ecd67cb17a0586f1406b7d494ef93191ed8ebf149db46667a7778052d94e1e6c"
-      }
-    ],
-    "note": ""
-  },
-  {
-    "name": "owned_ttf_parser",
-    "version": "0.25.1",
-    "license": "Apache-2.0",
-    "repository": "https://github.com/alexheretic/owned-ttf-parser",
-    "authors": [
-      "Alex Butler <alexheretic@gmail.com>"
-    ],
-    "review_status": "verified-original",
-    "files": [
-      {
-        "path": "LICENSES/dependencies/owned_ttf_parser-0.25.1/LICENSE",
-        "sha256": "a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9"
-      },
-      {
-        "path": "LICENSES/dependencies/owned_ttf_parser-0.25.1/Cargo.toml",
-        "sha256": "8a71904f2a8c2508188c496a687d9cbf08e1fa9c84a95ef0114d1512eacf8a0d"
       }
     ],
     "note": ""
@@ -6693,7 +6601,7 @@
       },
       {
         "path": "LICENSES/dependencies/profiling-1.0.18/gpui-frontend-provenance.json",
-        "sha256": "9273761da423dd02b9462605eb3ce9b751c162e2c7aff167e949ad17498615e3"
+        "sha256": "1864fd93472c882938ddc36e8c866a6264d4311eb8facf19c5382c651da62449"
       },
       {
         "path": "LICENSES/dependencies/profiling-1.0.18/.cargo_vcs_info.json",
@@ -6749,7 +6657,7 @@
       },
       {
         "path": "LICENSES/dependencies/profiling-procmacros-1.0.18/gpui-frontend-provenance.json",
-        "sha256": "9273761da423dd02b9462605eb3ce9b751c162e2c7aff167e949ad17498615e3"
+        "sha256": "1864fd93472c882938ddc36e8c866a6264d4311eb8facf19c5382c651da62449"
       },
       {
         "path": "LICENSES/dependencies/profiling-procmacros-1.0.18/.cargo_vcs_info.json",
@@ -6822,7 +6730,7 @@
       },
       {
         "path": "LICENSES/dependencies/pulp-wasm-simd-flag-0.1.1/gpui-frontend-provenance.json",
-        "sha256": "9273761da423dd02b9462605eb3ce9b751c162e2c7aff167e949ad17498615e3"
+        "sha256": "1864fd93472c882938ddc36e8c866a6264d4311eb8facf19c5382c651da62449"
       },
       {
         "path": "LICENSES/dependencies/pulp-wasm-simd-flag-0.1.1/.cargo_vcs_info.json",
@@ -8112,7 +8020,7 @@
       },
       {
         "path": "LICENSES/dependencies/rust-i18n-macro-4.2.4/gpui-frontend-provenance.json",
-        "sha256": "9273761da423dd02b9462605eb3ce9b751c162e2c7aff167e949ad17498615e3"
+        "sha256": "1864fd93472c882938ddc36e8c866a6264d4311eb8facf19c5382c651da62449"
       },
       {
         "path": "LICENSES/dependencies/rust-i18n-macro-4.2.4/.cargo_vcs_info.json",
@@ -8156,7 +8064,7 @@
       },
       {
         "path": "LICENSES/dependencies/rust-i18n-support-4.2.4/gpui-frontend-provenance.json",
-        "sha256": "9273761da423dd02b9462605eb3ce9b751c162e2c7aff167e949ad17498615e3"
+        "sha256": "1864fd93472c882938ddc36e8c866a6264d4311eb8facf19c5382c651da62449"
       },
       {
         "path": "LICENSES/dependencies/rust-i18n-support-4.2.4/.cargo_vcs_info.json",
@@ -8468,8 +8376,20 @@
       "ticki <ticki@users.noreply.github.com>",
       "Tom Almeida <tom@tommoa.me>"
     ],
-    "review_status": "manual-review-required",
+    "review_status": "verified-distribution-evidence",
     "files": [
+      {
+        "path": "LICENSES/dependencies/seahash-4.1.0/seahash-4.1.0-debian-copyright",
+        "sha256": "268296361f3ec03e3dfb8a893c35318226119c818f5e8b7866d209e24beda60f"
+      },
+      {
+        "path": "LICENSES/dependencies/seahash-4.1.0/rust-seahash_4.1.0-1.dsc",
+        "sha256": "bc60af49bc098ed417bb8a85bdfe10a1390cb2389a6e5b2130fa0081e8c82f5f"
+      },
+      {
+        "path": "LICENSES/dependencies/seahash-4.1.0/rust-seahash_4.1.0-1.debian.tar.xz",
+        "sha256": "bd8490a3aef4cf814241d9eb97527d8476ce15c6b215b976dfe280ac43998f1c"
+      },
       {
         "path": "LICENSES/dependencies/seahash-4.1.0/SPDX-MIT-reference.txt",
         "sha256": "b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5"
@@ -8479,8 +8399,12 @@
         "sha256": "cfbb13c0a4cbd61b9acef27f6b84841cdec2156eed0332d5e8c355d105487d15"
       },
       {
-        "path": "LICENSES/dependencies/seahash-4.1.0/gpui-frontend-provenance.json",
-        "sha256": "9273761da423dd02b9462605eb3ce9b751c162e2c7aff167e949ad17498615e3"
+        "path": "LICENSES/dependencies/seahash-4.1.0/seahash-4.1.0-license-evidence.json",
+        "sha256": "22434a2bb8500ea6e5bf3fe2ff5e43d2b9720d9cead8eeee3926aba4c01525a6"
+      },
+      {
+        "path": "LICENSES/dependencies/seahash-4.1.0/Cargo.toml.orig",
+        "sha256": "dd213de338ca98b7ef7a2562bcf4e4214d215d1a8277750a6a72b4e809c8d0dd"
       },
       {
         "path": "LICENSES/dependencies/seahash-4.1.0/.cargo_vcs_info.json",
@@ -8491,29 +8415,56 @@
         "sha256": "1d610f6d1bce065add6ec5f2fb764e97eeda505afbe26271acc5f3d73a8c410a"
       }
     ],
-    "note": "**BLOCKED / 人工审查未完成.** The published crate declares MIT and its authors but contains no standalone copyright/permission notice. The exact official source tree also has no license file. The supplied SPDX MIT template is reference text only, not an upstream original or a completed license review. Packaging verification remains blocked.",
+    "note": "Published crate and its exact source commit declare MIT but have no standalone license file. Debian rust-seahash 4.1.0-1 records these copyright holders and full MIT terms. Its original archive is byte-identical to the Cargo.lock crate checksum; its packaging archive and copyright member are verified against the preserved .dsc. These are third-party distribution records, not a fabricated upstream LICENSE. The SPDX template remains reference-only. Debian PGP signature was not independently verified; evidence was retrieved over HTTPS and pinned by SHA-256.",
     "provenance": {
-      "name": "seahash",
+      "schema_version": 1,
+      "package": "seahash",
       "version": "4.1.0",
       "license": "MIT",
+      "review_status": "verified-distribution-evidence",
       "crate_checksum_sha256": "1c107b6f4780854c8b126e228ea8869f4d7b71260f962fefb57b996b8959ba6b",
       "crate_vcs_commit": "94b632aeac099031c373599313d5b5f0acbbaec0",
       "manifest_source_url": "https://gitlab.redox-os.org/redox-os/seahash/-/blob/94b632aeac099031c373599313d5b5f0acbbaec0/Cargo.toml",
-      "review_status": "manual-review-required",
-      "note": "The published crate declares MIT and its authors but contains no standalone copyright/permission notice. The exact official source tree also has no license file. The supplied SPDX MIT template is reference text only, not an upstream original or a completed license review. Packaging verification remains blocked.",
+      "manifest_orig_sha256": "dd213de338ca98b7ef7a2562bcf4e4214d215d1a8277750a6a72b4e809c8d0dd",
+      "debian_version": "4.1.0-1",
+      "debian_orig_url": "https://deb.debian.org/debian/pool/main/r/rust-seahash/rust-seahash_4.1.0.orig.tar.gz",
+      "debian_orig_sha256": "1c107b6f4780854c8b126e228ea8869f4d7b71260f962fefb57b996b8959ba6b",
+      "copyright_member": "debian/copyright",
+      "copyright_holders": [
+        "2019-2021 ticki <ticki@users.noreply.github.com>",
+        "2019-2021 Tom Almeida <tom@tommoa.me>"
+      ],
+      "note": "Published crate and its exact source commit declare MIT but have no standalone license file. Debian rust-seahash 4.1.0-1 records these copyright holders and full MIT terms. Its original archive is byte-identical to the Cargo.lock crate checksum; its packaging archive and copyright member are verified against the preserved .dsc. These are third-party distribution records, not a fabricated upstream LICENSE. The SPDX template remains reference-only. Debian PGP signature was not independently verified; evidence was retrieved over HTTPS and pinned by SHA-256.",
       "files": [
         {
+          "file": "seahash-4.1.0-debian-copyright",
+          "file_sha256": "268296361f3ec03e3dfb8a893c35318226119c818f5e8b7866d209e24beda60f",
+          "source_url": "https://sources.debian.org/data/main/r/rust-seahash/4.1.0-1/debian/copyright",
+          "kind": "third-party-distribution-copyright-and-full-MIT-terms"
+        },
+        {
+          "file": "rust-seahash_4.1.0-1.dsc",
+          "file_sha256": "bc60af49bc098ed417bb8a85bdfe10a1390cb2389a6e5b2130fa0081e8c82f5f",
+          "source_url": "https://deb.debian.org/debian/pool/main/r/rust-seahash/rust-seahash_4.1.0-1.dsc",
+          "kind": "Debian-source-checksums-signature-not-independently-validated"
+        },
+        {
+          "file": "rust-seahash_4.1.0-1.debian.tar.xz",
+          "file_sha256": "bd8490a3aef4cf814241d9eb97527d8476ce15c6b215b976dfe280ac43998f1c",
+          "source_url": "https://deb.debian.org/debian/pool/main/r/rust-seahash/rust-seahash_4.1.0-1.debian.tar.xz",
+          "kind": "Debian-packaging-source-evidence"
+        },
+        {
           "file": "SPDX-MIT-reference.txt",
-          "source_url": "https://raw.githubusercontent.com/spdx/license-list-data/617f1a78824394ada7525017d98c6fb215aad09b/text/MIT.txt",
-          "source_commit": "617f1a78824394ada7525017d98c6fb215aad09b",
           "file_sha256": "b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5",
-          "git_blob_sha1": "d817195dad53ec992418c28ffca5fbd1cd86502a"
+          "source_url": "https://raw.githubusercontent.com/spdx/license-list-data/617f1a78824394ada7525017d98c6fb215aad09b/text/MIT.txt",
+          "kind": "standard-MIT-reference-only"
         },
         {
           "file": "seahash-4.1.0-source-tree.json",
-          "source_url": "https://gitlab.redox-os.org/api/v4/projects/redox-os%2Fseahash/repository/tree?ref=94b632aeac099031c373599313d5b5f0acbbaec0&per_page=100&recursive=true",
           "file_sha256": "cfbb13c0a4cbd61b9acef27f6b84841cdec2156eed0332d5e8c355d105487d15",
-          "git_blob_sha1": "fb420a76a5873c30601e94376b9d7974e03ea3cd"
+          "source_url": "https://gitlab.redox-os.org/api/v4/projects/redox-os%2Fseahash/repository/tree?ref=94b632aeac099031c373599313d5b5f0acbbaec0&per_page=100&recursive=true",
+          "kind": "upstream-exact-source-tree-record"
         }
       ]
     }
@@ -8982,7 +8933,7 @@
       },
       {
         "path": "LICENSES/dependencies/simd_helpers-0.1.0/gpui-frontend-provenance.json",
-        "sha256": "9273761da423dd02b9462605eb3ce9b751c162e2c7aff167e949ad17498615e3"
+        "sha256": "1864fd93472c882938ddc36e8c866a6264d4311eb8facf19c5382c651da62449"
       },
       {
         "path": "LICENSES/dependencies/simd_helpers-0.1.0/.cargo_vcs_info.json",
@@ -9516,7 +9467,7 @@
       },
       {
         "path": "LICENSES/dependencies/svg_fmt-0.4.5/gpui-frontend-provenance.json",
-        "sha256": "9273761da423dd02b9462605eb3ce9b751c162e2c7aff167e949ad17498615e3"
+        "sha256": "1864fd93472c882938ddc36e8c866a6264d4311eb8facf19c5382c651da62449"
       },
       {
         "path": "LICENSES/dependencies/svg_fmt-0.4.5/.cargo_vcs_info.json",
@@ -9756,7 +9707,7 @@
       },
       {
         "path": "LICENSES/dependencies/taffy-0.15.1/gpui-frontend-provenance.json",
-        "sha256": "9273761da423dd02b9462605eb3ce9b751c162e2c7aff167e949ad17498615e3"
+        "sha256": "1864fd93472c882938ddc36e8c866a6264d4311eb8facf19c5382c651da62449"
       },
       {
         "path": "LICENSES/dependencies/taffy-0.15.1/.cargo_vcs_info.json",
@@ -12474,7 +12425,7 @@
       },
       {
         "path": "LICENSES/dependencies/zune-core-0.4.12/gpui-frontend-provenance.json",
-        "sha256": "9273761da423dd02b9462605eb3ce9b751c162e2c7aff167e949ad17498615e3"
+        "sha256": "1864fd93472c882938ddc36e8c866a6264d4311eb8facf19c5382c651da62449"
       },
       {
         "path": "LICENSES/dependencies/zune-core-0.4.12/.cargo_vcs_info.json",
@@ -12555,7 +12506,7 @@
       },
       {
         "path": "LICENSES/dependencies/zune-inflate-0.2.54/gpui-frontend-provenance.json",
-        "sha256": "9273761da423dd02b9462605eb3ce9b751c162e2c7aff167e949ad17498615e3"
+        "sha256": "1864fd93472c882938ddc36e8c866a6264d4311eb8facf19c5382c651da62449"
       },
       {
         "path": "LICENSES/dependencies/zune-inflate-0.2.54/.cargo_vcs_info.json",
@@ -12611,7 +12562,7 @@
       },
       {
         "path": "LICENSES/dependencies/zune-jpeg-0.4.21/gpui-frontend-provenance.json",
-        "sha256": "9273761da423dd02b9462605eb3ce9b751c162e2c7aff167e949ad17498615e3"
+        "sha256": "1864fd93472c882938ddc36e8c866a6264d4311eb8facf19c5382c651da62449"
       },
       {
         "path": "LICENSES/dependencies/zune-jpeg-0.4.21/.cargo_vcs_info.json",

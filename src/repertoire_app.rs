@@ -1,6 +1,8 @@
 //! Independent editor/training integration. No live moves or engine ownership.
+#[cfg(test)]
+use crate::Key;
 use crate::{
-    App, Chess, Duration, Instant, Key, Move, Position, Role, Screen, Square,
+    App, Chess, Duration, Instant, Move, Position, Role, Screen, Square,
     advanced_app::Intent,
     repertoire::{self, Collection, Repertoire, Route, Side},
     repertoire_store,
@@ -21,6 +23,13 @@ pub enum Page {
     Train,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "Shared action vocabulary retained for historical regression adapters"
+    )
+)]
 pub enum Action {
     Enter,
     Back,
@@ -1332,6 +1341,7 @@ impl App {
         v.suggestion = None;
         v.search_failed = false;
     }
+    #[cfg(test)]
     pub(crate) fn repertoire_keys(&mut self, keys: &[Key], chars: &[char], ctrl: bool) -> bool {
         if self.screen != Screen::Repertoire {
             return false;

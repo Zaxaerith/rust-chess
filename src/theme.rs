@@ -344,6 +344,13 @@ impl BoardStyle {
     }
 }
 
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "Original translated labels and theme colors are preserved for compatibility"
+    )
+)]
 pub struct Palette {
     pub bg: u32,
     pub panel: u32,

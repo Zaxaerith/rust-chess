@@ -831,7 +831,6 @@ impl NativeAdapter {
         self.app.clock_last_tick = Instant::now();
     }
 
-    #[cfg(feature = "gpui")]
     pub(crate) fn flipped(&self) -> bool {
         if self.app.screen == Screen::Puzzle {
             return self

@@ -3,10 +3,11 @@ Run after cargo build. Never downloads a license or silently omits a package.
 """
 from pathlib import Path
 import hashlib
+import io
 import json
-import shutil
 import subprocess
 import tomllib
+import tarfile
 from urllib.parse import parse_qs, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,7 +21,8 @@ PLECO_HISTORY = 'd8db0d4e94c68334ec51c36dd99001efeda8640c'
 
 # Set only after the independently collected originals and provenance are reviewed.
 # A missing/unreviewed proof is a hard failure, never an automatic license fallback.
-FRONTEND_PROVENANCE_SHA256 = '9273761da423dd02b9462605eb3ce9b751c162e2c7aff167e949ad17498615e3'
+FRONTEND_PROVENANCE_SHA256 = '1864fd93472c882938ddc36e8c866a6264d4311eb8facf19c5382c651da62449'
+SEAHASH_EVIDENCE_SHA256 = '22434a2bb8500ea6e5bf3fe2ff5e43d2b9720d9cead8eeee3926aba4c01525a6'
 
 
 def license_files(folder):
@@ -132,11 +134,62 @@ def verified_pleco_sources(package, folder, root=ROOT):
         raise RuntimeError('Pleco upstream original/provenance verification failed')
     return [original, provenance, folder / 'README.md'], proof
 
+def verified_seahash_sources(package, folder, root=ROOT):
+    """MIT declaration + exact-version Debian record, explicitly not an upstream LICENSE."""
+    proof_file = root / 'LICENSES/upstream/seahash-4.1.0-license-evidence.json'
+    data = proof_file.read_bytes()
+    if hashlib.sha256(data).hexdigest() != SEAHASH_EVIDENCE_SHA256:
+        raise RuntimeError('SeaHash license evidence has not been verified')
+    proof = json.loads(data)
+    locked = tomllib.loads((root / 'Cargo.lock').read_text(encoding='utf-8'))
+    entries = [p for p in locked['package'] if p['name'] == 'seahash']
+    vcs = json.loads((folder / '.cargo_vcs_info.json').read_bytes())
+    original = folder / 'Cargo.toml.orig'
+    declaration = tomllib.loads(original.read_text(encoding='utf-8'))['package']
+    if (proof['schema_version'] != 1 or proof['review_status'] != 'verified-distribution-evidence'
+            or package['version'] != proof['version'] or package['license'] != 'MIT'
+            or len(entries) != 1 or entries[0]['version'] != proof['version']
+            or entries[0].get('source') != 'registry+https://github.com/rust-lang/crates.io-index'
+            or entries[0].get('checksum') != proof['crate_checksum_sha256']
+            or proof['debian_orig_sha256'] != proof['crate_checksum_sha256']
+            or vcs['git']['sha1'] != proof['crate_vcs_commit']
+            or hashlib.sha256(original.read_bytes()).hexdigest() != proof['manifest_orig_sha256']
+            or declaration['name'] != 'seahash' or declaration['version'] != proof['version']
+            or declaration['license'] != 'MIT'):
+        raise RuntimeError('SeaHash evidence does not match the locked MIT published source')
+    sources = []
+    for file in proof['files']:
+        relative = Path(file['file'])
+        if relative.is_absolute() or len(relative.parts) != 1 or relative.name in {'.', '..'}:
+            raise RuntimeError('SeaHash evidence path escapes upstream directory')
+        source = proof_file.parent / relative
+        if hashlib.sha256(source.read_bytes()).hexdigest() != file['file_sha256']:
+            raise RuntimeError('SeaHash evidence file checksum mismatch')
+        sources.append(source)
+    copyright_file = next(p for p in sources if p.name.endswith('-debian-copyright'))
+    packaging = next(p for p in sources if p.name.endswith('.debian.tar.xz'))
+    dsc = next(p for p in sources if p.suffix == '.dsc').read_text(encoding='utf-8')
+    for checksum, name in [(proof['debian_orig_sha256'], 'rust-seahash_4.1.0.orig.tar.gz'),
+                           (hashlib.sha256(packaging.read_bytes()).hexdigest(), packaging.name)]:
+        if not any(line.split()[:1] == [checksum] and line.split()[-1:] == [name]
+                   for line in dsc.splitlines()):
+            raise RuntimeError('SeaHash Debian source checksum chain mismatch')
+    # Never extract third-party paths onto disk.
+    with tarfile.open(fileobj=io.BytesIO(packaging.read_bytes()), mode='r:xz') as archive:
+        member = archive.extractfile(proof['copyright_member'])
+        if member is None or member.read() != copyright_file.read_bytes():
+            raise RuntimeError('SeaHash Debian copyright differs from source archive')
+    copyright_text = copyright_file.read_text(encoding='utf-8')
+    if not all(holder in copyright_text for holder in proof['copyright_holders']):
+        raise RuntimeError('SeaHash copyright attribution missing')
+    return sources + [proof_file, original, folder / '.cargo_vcs_info.json'], proof
+
+
 def dependency_metadata():
-    """Cover both shipping frontends, including the optional GPUI dependency graph."""
+    """Resolve the sole GPUI frontend and its Windows runtime/build graph."""
     return json.loads(subprocess.check_output([
         'cargo', 'metadata', '--locked', '--offline', '--format-version', '1',
-        '--all-features', '--filter-platform', 'x86_64-pc-windows-msvc'], cwd=ROOT))
+        '--filter-platform', 'x86_64-pc-windows-msvc'], cwd=ROOT))
 
 
 def dependency_closure(metadata):
@@ -147,16 +200,18 @@ def dependency_closure(metadata):
         if identity in selected:
             return
         selected.add(identity)
-        for dependency in nodes[identity]['dependencies']:
-            visit(dependency)
+        for dependency in nodes[identity]['deps']:
+            if any(k['kind'] != 'dev' for k in dependency['dep_kinds']):
+                visit(dependency['pkg'])
     visit(metadata['resolve']['root'])
     return selected
 
 
 def enforce_review_gate(manifest):
     """Write useful audit evidence, but never turn an unresolved notice into approval."""
+    accepted = {'verified-original', 'verified-distribution-evidence'}
     pending = [f"{p['name']} {p['version']}" for p in manifest
-               if p.get('review_status') == 'manual-review-required']
+               if p.get('review_status') not in accepted]
     if pending:
         raise RuntimeError('License packaging verification blocked: manual review required for '
                            + ', '.join(pending)
@@ -168,6 +223,7 @@ def main():
     packages = {p['id']: p for p in metadata['packages']}
     selected = dependency_closure(metadata)
     DEST.mkdir(parents=True, exist_ok=True)
+    previous = json.loads((DEST / 'manifest.json').read_text(encoding='utf-8')) if (DEST / 'manifest.json').exists() else []
     rows = []
     manifest = []
     for identity in sorted(selected, key=lambda i: (packages[i]['name'], packages[i]['version'])):
@@ -199,6 +255,10 @@ def main():
                     'at the published 0.5.0 source commit. Full pinned URLs, commits and SHA-256 '
                     'in [provenance](pleco-0.5.0/pleco-0.5.0-provenance.json). '
                     'Current repository-root GPL is not substituted for the library MIT license.')
+        if name == 'seahash':
+            sources, provenance = verified_seahash_sources(package, folder)
+            review_status = provenance['review_status']
+            note = ' ' + provenance['note']
         if not sources or name == 'gpui-kit-assets':
             originals, provenance = verified_frontend_sources(package, folder)
             sources.extend(originals)
@@ -213,7 +273,11 @@ def main():
         files = []
         for source in sources:
             dest = target / ('LICENSE-MIT' if source.name == 'pleco-0.5.0-LICENSE-MIT' else source.name)
-            shutil.copyfile(source, dest)
+            # Preserve unchanged originals rather than rewriting the entire
+            # inventory on every VerifyOnly (including on Windows).
+            original_bytes = source.read_bytes()
+            if not dest.exists() or dest.read_bytes() != original_bytes:
+                dest.write_bytes(original_bytes)
             files.append({'path': str(dest.relative_to(ROOT)).replace('\\', '/'),
                           'sha256': hashlib.sha256(dest.read_bytes()).hexdigest()})
         rows.append(f"| {name} | {version} | {package['license']} | [texts]({name}-{version}/) |{note}")
@@ -222,8 +286,24 @@ def main():
                          'review_status': review_status, 'files': files, 'note': note.strip()})
         if provenance is not None:
             manifest[-1]['provenance'] = provenance
+    # Remove only obsolete, unchanged files listed in the previous generated
+    # inventory. Unknown or edited files are preserved and fail the package gate.
+    current_paths = {f['path'] for p in manifest for f in p['files']}
+    for package in previous:
+        for file in package['files']:
+            if file['path'] in current_paths:
+                continue
+            stale = (ROOT / file['path']).resolve()
+            if not stale.is_relative_to(DEST.resolve()) or stale.parent == DEST.resolve():
+                raise RuntimeError('Old dependency inventory path escapes generated directory')
+            if stale.exists():
+                if hashlib.sha256(stale.read_bytes()).hexdigest() != file['sha256']:
+                    raise RuntimeError(f'Preserving modified obsolete license file: {stale}')
+                stale.unlink()
+                if not any(stale.parent.iterdir()):
+                    stale.parent.rmdir()
     (DEST / 'INDEX.md').write_text('# Locked Windows dependency license texts\n\n'
-        'Includes runtime and build dependencies for all application features (legacy and GPUI frontends). '
+        'Includes the sole GPUI application runtime and build dependencies on Windows; excludes dev-only fixtures. '
         'SPDX alternatives are retained verbatim; '
         'all available upstream license/notice files are bundled, including Unicode license conjunctions. '
         '**Entries marked BLOCKED are unresolved; this audit inventory is not packaging approval.**\n\n'

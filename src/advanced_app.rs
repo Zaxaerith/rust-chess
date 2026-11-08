@@ -1,6 +1,8 @@
 //! Replay-only metadata editing, close/replacement guards and frame-driven playback.
+#[cfg(test)]
+use crate::Key;
 use crate::{
-    App, Instant, Key, Screen,
+    App, Instant, Screen,
     annotated_game::{self, AnnotatedGame},
     records_ui,
     ui_model::UiAction,
@@ -59,6 +61,13 @@ impl Default for AdvancedState {
     }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "Shared action vocabulary retained for historical regression adapters"
+    )
+)]
 pub enum Action {
     Play,
     Speed,
@@ -315,6 +324,7 @@ impl App {
         e.selected = false;
         Ok(())
     }
+    #[cfg(test)]
     pub(crate) fn advanced_keys(&mut self, keys: &[Key], chars: &[char], ctrl: bool) -> bool {
         if self.advanced.pending.is_some() {
             if keys.contains(&Key::Escape) {

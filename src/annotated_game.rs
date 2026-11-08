@@ -103,6 +103,7 @@ impl AnnotatedGame {
         result.reverse();
         result
     }
+    #[cfg(test)]
     pub fn has_annotations(&self) -> bool {
         self.nodes.iter().any(|n| {
             n.children.len() > 1

@@ -1,11 +1,15 @@
 //! Independent explorer navigation and one cancellable local statistics worker.
+#[cfg(test)]
+use crate::Key;
 use crate::{
-    App, Chess, Key, Move, Position, Screen,
+    App, Chess, Move, Position, Screen,
     advanced_app::Intent,
     game::position_key,
     opening_book::{Book, Match},
     opening_stats::{self, Counts, Stats},
 };
+#[cfg(test)]
+use std::time::{Duration, Instant};
 use std::{
     path::PathBuf,
     sync::{
@@ -14,7 +18,6 @@ use std::{
         mpsc::{self, Receiver, TryRecvError},
     },
     thread::JoinHandle,
-    time::{Duration, Instant},
 };
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Status {
@@ -29,6 +32,13 @@ pub enum Status {
     Stale,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "Shared action vocabulary retained for historical regression adapters"
+    )
+)]
 pub enum Action {
     Enter,
     Back,
@@ -265,6 +275,7 @@ impl Opening {
             self.status = Status::Cancelling;
         }
     }
+    #[cfg(test)]
     pub fn shutdown(&mut self, timeout: Duration) -> bool {
         self.cancel();
         let until = Instant::now() + timeout;
@@ -646,6 +657,7 @@ impl App {
             _ => self.opening.related.len(),
         }
     }
+    #[cfg(test)]
     pub(crate) fn opening_keys(&mut self, keys: &[Key], chars: &[char], ctrl: bool) -> bool {
         if self.screen != Screen::Opening {
             return false;

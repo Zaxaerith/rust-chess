@@ -47,10 +47,18 @@ mod analysis;
 mod library;
 #[path = "gpui/opening.rs"]
 mod opening;
+#[path = "gpui/puzzle.rs"]
+mod puzzle;
+#[path = "gpui/records.rs"]
+mod records;
+#[path = "gpui/repertoire.rs"]
+mod repertoire;
 #[path = "gpui/replay.rs"]
 mod replay;
 #[path = "gpui/review.rs"]
 mod review;
+#[path = "gpui/training.rs"]
+mod training;
 
 #[path = "gpui/theme.rs"]
 mod theme;
@@ -86,6 +94,11 @@ enum Command {
     GameAnalysis,
     Opening(crate::opening_app::Action),
     SearchOpening,
+    Puzzle(crate::puzzle_app::Action),
+    Repertoire(crate::repertoire_app::Action),
+    TrainingPane,
+    DismissDetails,
+    GameFiles,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -99,6 +112,54 @@ enum ReplayTab {
 fn command_allowed(adapter: &NativeAdapter, command: Command) -> bool {
     if adapter.close_ready {
         return false;
+    }
+    if adapter.modal.is_some() {
+        return matches!(
+            command,
+            Command::Resume | Command::Later | Command::Decide(_)
+        );
+    }
+    if adapter.app.records.fen_input.is_some() {
+        return matches!(
+            command,
+            Command::Record(
+                crate::records_ui::Action::ApplyFen
+                    | crate::records_ui::Action::PasteFen
+                    | crate::records_ui::Action::Cancel
+            )
+        );
+    }
+    if adapter.app.screen == Screen::Repertoire {
+        use crate::repertoire_app::{Action as R, Confirm};
+        if let Some(confirm) = adapter.app.repertoire.confirm {
+            return matches!(
+                (confirm, command),
+                (
+                    Confirm::Progress,
+                    Command::Repertoire(R::SaveProgress | R::DiscardProgress | R::KeepEdit)
+                ) | (
+                    Confirm::Leave,
+                    Command::Repertoire(R::SaveRoute | R::DiscardEdit | R::KeepEdit)
+                ) | (
+                    Confirm::Book | Confirm::Route,
+                    Command::Repertoire(R::ConfirmRemove | R::CancelRemove)
+                )
+            );
+        }
+        if adapter.app.repertoire.input.is_some() {
+            return matches!(command, Command::Repertoire(R::ApplyText | R::CancelText));
+        }
+        if adapter.app.repertoire.pending_backup.is_some() {
+            return matches!(
+                command,
+                Command::Repertoire(R::ImportNew | R::ImportMerge | R::CancelImport)
+            );
+        }
+    }
+    if matches!(adapter.app.screen, Screen::Puzzle | Screen::Repertoire)
+        && adapter.view().promotion.is_some()
+    {
+        return matches!(command, Command::Action(UiAction::Promote(_)));
     }
     if adapter.app.library.busy() {
         return matches!(command, Command::CancelImport);
@@ -252,9 +313,12 @@ struct Studio {
     opening_input: Entity<KitInputState>,
     replay_tree_full: bool,
     replay_rows: Vec<(usize, usize)>,
+    training_pane: bool,
+    training_details: bool,
+    game_files: bool,
 }
 impl Studio {
-    fn new(poc: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    fn new(adapter: NativeAdapter, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let weak = cx.weak_entity();
         window.on_window_should_close(cx, move |_, cx| {
             shell::exit_event("close_requested");
@@ -269,9 +333,12 @@ impl Studio {
         });
         let ticker = cx.spawn_in(window, async move |this, cx| {
             loop {
-                cx.background_executor()
-                    .timer(Duration::from_millis(16))
-                    .await;
+                let interval = this
+                    .update(cx, |this, _| {
+                        Duration::from_secs_f64(1. / this.adapter.app.settings.fps.max(1) as f64)
+                    })
+                    .unwrap_or(Duration::from_millis(16));
+                cx.background_executor().timer(interval).await;
                 let keep_running = this.update_in(cx, |this, window, cx| {
                     this.sync_note(cx);
                     this.adapter.tick();
@@ -299,7 +366,6 @@ impl Studio {
         let text_input = cx.new(|cx| KitInputState::new(window, cx));
         let opening_input = cx.new(|cx| KitInputState::new(window, cx));
         focus.focus(window, cx);
-        let adapter = NativeAdapter::new(poc);
         apply_theme(adapter.app.settings.theme, cx);
         Self {
             adapter,
@@ -323,9 +389,25 @@ impl Studio {
             opening_input,
             replay_tree_full: false,
             replay_rows: Vec::new(),
+            training_pane: false,
+            training_details: false,
+            game_files: false,
         }
     }
     fn command(&mut self, command: Command, window: &mut Window, cx: &mut Context<Self>) {
+        if self.game_files
+            && self.adapter.modal.is_none()
+            && !matches!(command, Command::GameFiles | Command::Record(_))
+        {
+            return;
+        }
+        if self.training_details
+            && !matches!(command, Command::DismissDetails)
+            && self.adapter.modal.is_none()
+            && !self.adapter.app.repertoire.modal()
+        {
+            return;
+        }
         if !command_allowed(&self.adapter, command) {
             return;
         }
@@ -378,8 +460,20 @@ impl Studio {
                 }
             }
             Command::Record(a) => {
+                if matches!(a, crate::records_ui::Action::ApplyFen) {
+                    self.adapter.app.records.fen_input =
+                        Some(self.text_input.read(cx).value().to_string());
+                }
                 self.adapter.app.records.message = None;
                 self.adapter.app.handle_record_action(a);
+                self.game_files = false;
+                if let Some(value) = &self.adapter.app.records.fen_input {
+                    let value = value.clone();
+                    self.text_input.update(cx, |s, cx| {
+                        s.set_value(value, window, cx);
+                        s.focus(window, cx);
+                    });
+                }
             }
             Command::Library(a) => {
                 self.adapter.app.handle_library_action(a);
@@ -456,6 +550,51 @@ impl Studio {
                         Some("Search requires at most 512 UTF-8 bytes without controls".into());
                 }
             }
+            Command::Puzzle(action) => {
+                if action == crate::puzzle_app::Action::Enter {
+                    self.training_pane = false;
+                }
+                self.adapter.puzzle_action(action);
+                self.training_details = action == crate::puzzle_app::Action::Details;
+            }
+            Command::Repertoire(action) => {
+                if matches!(
+                    action,
+                    crate::repertoire_app::Action::Enter
+                        | crate::repertoire_app::Action::Edit
+                        | crate::repertoire_app::Action::Train
+                        | crate::repertoire_app::Action::FromOpening
+                        | crate::repertoire_app::Action::FromLibrary
+                ) {
+                    self.training_pane = false;
+                }
+                self.sync_note(cx);
+                self.adapter.repertoire_action(action);
+                if let Some(input) = &self.adapter.app.repertoire.input {
+                    let value = input.text.clone();
+                    let focus = self.adapter.app.repertoire.confirm.is_none();
+                    self.note_input.update(cx, |s, cx| {
+                        s.set_value(value, window, cx);
+                        if focus {
+                            s.focus(window, cx);
+                        }
+                    });
+                }
+                self.training_details = matches!(
+                    action,
+                    crate::repertoire_app::Action::Details | crate::repertoire_app::Action::Reveal
+                ) || (self.adapter.app.screen != Screen::Repertoire
+                    && self.adapter.app.repertoire.error.is_some());
+            }
+            Command::TrainingPane => self.training_pane = !self.training_pane,
+            Command::DismissDetails => {
+                self.training_details = false;
+                self.adapter.app.records.message = None;
+            }
+            Command::GameFiles => self.game_files = !self.game_files,
+        }
+        if let Some((width, height)) = self.adapter.app.window_resize_requested.take() {
+            window.resize(size(px(width as f32), px(height as f32)));
         }
         if self.adapter.app.screen != Screen::Opening {
             self.adapter.app.opening.cancel();

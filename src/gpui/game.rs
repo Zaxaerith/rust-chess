@@ -1,7 +1,13 @@
 use super::*;
 
 impl Studio {
-    pub(super) fn player(&self, color: Color, view: &ViewState, side: f32) -> Div {
+    pub(super) fn player(
+        &self,
+        color: Color,
+        view: &ViewState,
+        side: f32,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let t = Tokens::new(view.settings.theme);
         let tr = view.settings.language.text();
         let active = view.result.is_none() && view.pos.turn() == color;
@@ -11,11 +17,7 @@ impl Studio {
             view.black_clock
         };
         let clock = if view.settings.board.chess_clock_enabled {
-            format!(
-                "{:02}:{:02}",
-                remaining.as_secs() / 60,
-                remaining.as_secs() % 60
-            )
+            crate::preference_ui::format_clock(remaining, view.settings.board.clock_tenths)
         } else {
             "—".into()
         };
@@ -44,6 +46,10 @@ impl Studio {
             .flex_none()
             .flex()
             .items_center()
+            .when(
+                view.settings.board.clock_position == crate::preferences::ClockPosition::Left,
+                |d| d.flex_row_reverse(),
+            )
             .gap_2()
             .child(
                 div()
@@ -54,8 +60,27 @@ impl Studio {
                     .text_color(rgb(if active { t.text } else { t.muted }))
                     .child(name),
             )
+            .when(
+                view.settings.board.chess_clock_enabled
+                    && view.settings.board.give_more_time
+                        != crate::preferences::AccessPolicy::Never
+                    && view.result.is_none(),
+                |d| {
+                    d.child(self.button(
+                        ("clock-add", if color == Color::White { 0usize } else { 1 }),
+                        "+15",
+                        Command::Action(UiAction::AddClockTime(color)),
+                        false,
+                        true,
+                        cx,
+                    ))
+                },
+            )
             .child(
                 div()
+                    .when(remaining <= Duration::from_secs(30), |d| {
+                        d.text_color(rgb(t.accent))
+                    })
                     .flex_none()
                     .h(px(24.))
                     .px_2()
@@ -83,7 +108,7 @@ impl Studio {
         let view = self.adapter.view();
         let t = Tokens::new(view.settings.theme);
         let tr = view.settings.language.text();
-        let layout = WorkspaceGeometry::new(width, height, self.panel);
+        let layout = WorkspaceGeometry::new(width, height, self.game_panel_visible());
         let geometry = layout.board;
         let side = geometry.side;
         let top = if self.flipped ^ self.adapter.flipped() {
@@ -91,7 +116,10 @@ impl Studio {
         } else {
             Color::Black
         };
-        let icons_only = side < 400.;
+        let icons_only = side < 400.
+            || (!is_chinese(view.settings.language)
+                && view.settings.language != Language::English
+                && side < 640.);
         let mut toolbar = div()
             .w_full()
             .h(px(TOOLBAR_HEIGHT))
@@ -121,6 +149,17 @@ impl Studio {
                 icons_only,
                 cx,
             ))
+            .child(
+                self.tool_button(
+                    "hint",
+                    tr.hint,
+                    IconName::Search,
+                    Command::Action(UiAction::Hint),
+                    icons_only,
+                    cx,
+                )
+                .disabled(view.ai_thinking || view.hint_thinking || view.result.is_some()),
+            )
             .child(div().flex_1());
         if width >= PANEL_BREAKPOINT {
             toolbar = toolbar.child(
@@ -135,28 +174,33 @@ impl Studio {
                 .when(self.panel, |button| button.secondary()),
             );
         }
+        toolbar = toolbar.child(self.tool_button(
+            "new",
+            tr.new_game,
+            IconName::Plus,
+            Command::Intent(Intent::New),
+            icons_only,
+            cx,
+        ));
         toolbar = toolbar.child(
-            self.button(
-                "new",
-                tr.new_game,
-                Command::Intent(Intent::New),
-                false,
-                true,
-                cx,
-            )
-            .ghost(),
-        );
-        toolbar = toolbar.child(
-            self.button(
+            self.tool_button(
                 "live-replay",
                 crate::records_ui::label(view.settings.language, crate::records_ui::Text::Replay),
+                IconName::BookOpen,
                 Command::Record(crate::records_ui::Action::Replay),
-                false,
-                self.adapter.app.records.has_game,
+                icons_only,
                 cx,
             )
-            .ghost(),
+            .disabled(!self.adapter.app.records.has_game),
         );
+        toolbar = toolbar.child(self.tool_button(
+            "live-files",
+            "PGN / FEN",
+            IconName::FileText,
+            Command::GameFiles,
+            true,
+            cx,
+        ));
         let center = div()
             .absolute()
             .left(px(geometry.left))
@@ -164,9 +208,9 @@ impl Studio {
             .w(px(side))
             .flex()
             .flex_col()
-            .child(self.player(top, &view, side))
+            .child(self.player(top, &view, side, cx))
             .child(self.board(side, &view, cx))
-            .child(self.player(!top, &view, side))
+            .child(self.player(!top, &view, side, cx))
             .child(toolbar);
         let mut content = div().size_full().relative().child(center);
         if let Some(left) = layout.panel_left {
@@ -177,7 +221,14 @@ impl Studio {
                 .overflow_y_scroll()
                 .flex()
                 .flex_col();
-            for (i, pair) in view.history_sans.chunks(2).enumerate() {
+            for (i, pair) in view
+                .history_sans
+                .iter()
+                .filter(|_| view.settings.board.show_move_list)
+                .collect::<Vec<_>>()
+                .chunks(2)
+                .enumerate()
+            {
                 let cell = |text: String, last: bool| {
                     div()
                         .flex_1()
@@ -202,9 +253,22 @@ impl Studio {
                                 .text_color(rgb(t.muted))
                                 .child(format!("{}.", i + 1)),
                         )
-                        .child(cell(pair[0].clone(), i * 2 + 1 == view.history_sans.len()))
                         .child(cell(
-                            pair.get(1).cloned().unwrap_or_default(),
+                            crate::preference_ui::move_notation(
+                                pair[0],
+                                view.settings.board.piece_notation,
+                            ),
+                            i * 2 + 1 == view.history_sans.len(),
+                        ))
+                        .child(cell(
+                            pair.get(1)
+                                .map(|s| {
+                                    crate::preference_ui::move_notation(
+                                        s,
+                                        view.settings.board.piece_notation,
+                                    )
+                                })
+                                .unwrap_or_default(),
                             i * 2 + 2 == view.history_sans.len(),
                         )),
                 );
@@ -234,6 +298,12 @@ impl Studio {
                             .flex()
                             .items_center()
                             .font_weight(FontWeight::SEMIBOLD)
+                            .child(
+                                view.suggestion
+                                    .as_ref()
+                                    .map(|(_, _, san)| format!("{}: {}", tr.hint, san))
+                                    .unwrap_or_default(),
+                            )
                             .child(if self.game_analysis {
                                 crate::analysis_ui::words(view.settings.language)[0]
                             } else {

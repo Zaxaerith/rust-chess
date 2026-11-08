@@ -34,6 +34,7 @@ mod position_editor;
 mod position_tests;
 mod position_ui;
 mod position_workspace;
+mod preference_ui;
 mod preferences;
 mod puzzle_app;
 mod puzzle_data;

@@ -253,6 +253,184 @@ mod m4b_tests {
     }
 }
 
+#[cfg(test)]
+mod m4c_tests {
+    use super::*;
+    use crate::{
+        Square,
+        puzzle_app::Action as P,
+        repertoire_app::{Action as R, Confirm},
+    };
+    use std::time::Duration;
+    fn fixture() -> std::path::PathBuf {
+        static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let path = std::env::current_dir()
+            .unwrap()
+            .join("target/m4c-qa/tests")
+            .join(format!(
+                "{}-{}",
+                std::process::id(),
+                N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+            ));
+        std::fs::create_dir_all(&path).unwrap();
+        path
+    }
+    fn click(a: &mut NativeAdapter, from: Square, to: Square) {
+        a.dispatch(UiAction::PointerDown(from));
+        a.dispatch(UiAction::PointerUp(Some(to)));
+    }
+    #[test]
+    fn puzzle_bridge_uses_shared_session_progress_and_freezes_live_game() {
+        let mut a = NativeAdapter::new(true);
+        let root = fixture();
+        a.app.puzzles.root = Some(root.clone());
+        a.request(Intent::Start);
+        a.dispatch(UiAction::SetPreference(
+            crate::ui_model::PreferenceItem::ChessClockEnabled,
+            1,
+        ));
+        a.app.clock_last_tick = Instant::now() - Duration::from_secs(2);
+        a.tick();
+        let live = a.app.pos.clone();
+        let study = a.app.workspace.text();
+        a.puzzle_action(P::Enter);
+        let clocks = a.app.clocks;
+        let until = Instant::now() + Duration::from_secs(10);
+        while a.app.puzzles.busy() {
+            a.tick();
+            assert!(Instant::now() < until);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        assert_eq!(a.app.puzzles.bank.len(), 512);
+        let s = a.app.puzzles.session.as_ref().unwrap();
+        assert_eq!(a.view().pos, *s.display());
+        let mv = s.puzzle.moves[s.next].clone();
+        let promotion = mv.promotion();
+        click(&mut a, mv.from().unwrap(), crate::puzzle_app::target(&mv));
+        if let Some(role) = promotion {
+            a.dispatch(UiAction::Promote(role));
+        }
+        a.tick();
+        a.puzzle_action(P::Reveal);
+        a.puzzle_action(P::Previous);
+        assert!(root.join("puzzle-progress-v1.json").is_file());
+        assert!(
+            !crate::puzzle_store::progress(&root.join("puzzle-progress-v1.json"))
+                .unwrap()
+                .entries
+                .is_empty()
+        );
+        a.app.clock_last_tick = Instant::now() - Duration::from_secs(30);
+        a.tick();
+        assert_eq!(a.app.pos, live);
+        assert_eq!(a.app.clocks, clocks);
+        assert_eq!(a.app.workspace.text(), study);
+        assert!(a.app.analysis.controller.is_none());
+    }
+    #[test]
+    fn puzzle_cancel_and_replaced_root_never_publish_late_bank() {
+        for replace in [false, true] {
+            let mut a = NativeAdapter::new(true);
+            a.app.puzzles.root = Some(fixture());
+            a.puzzle_action(P::Enter);
+            if replace {
+                a.app.puzzles.root = Some(fixture());
+            } else {
+                a.puzzle_action(P::Cancel);
+            }
+            let until = Instant::now() + Duration::from_secs(10);
+            while a.app.puzzles.busy() {
+                a.tick();
+                assert!(Instant::now() < until);
+                std::thread::sleep(Duration::from_millis(2));
+            }
+            assert!(a.app.puzzles.bank.is_empty());
+            assert!(a.app.puzzles.session.is_none());
+        }
+    }
+    #[test]
+    fn repertoire_bridge_guards_native_navigation_and_persists_original_content_and_training() {
+        let mut a = NativeAdapter::new(true);
+        let root = fixture();
+        a.app.repertoire.root = Some(root.clone());
+        a.request(Intent::Start);
+        let live = a.app.pos.clone();
+        let clocks = a.app.clocks;
+        let study = a.app.workspace.text();
+        let cfg = std::fs::read(crate::settings::settings_path()).ok();
+        a.repertoire_action(R::Enter);
+        a.repertoire_action(R::NewWhite);
+        a.app.repertoire.input.as_mut().unwrap().text = "我的白方库 α".into();
+        a.repertoire_action(R::ApplyText);
+        a.repertoire_action(R::Edit);
+        click(&mut a, Square::E2, Square::E4);
+        assert!(a.app.repertoire.dirty);
+        a.request(Intent::Settings);
+        assert_eq!(a.app.repertoire.confirm, Some(Confirm::Leave));
+        assert!(!a.close_ready);
+        a.repertoire_action(R::KeepEdit);
+        assert_eq!(a.app.screen, Screen::Repertoire);
+        a.request(Intent::Settings);
+        a.repertoire_action(R::SaveRoute);
+        a.tick();
+        assert_eq!(a.app.screen, Screen::Settings);
+        assert!(!a.close_ready);
+        assert!(root.join("repertoires-v1.json").is_file());
+        a.repertoire_action(R::Enter);
+        a.repertoire_action(R::Train);
+        a.repertoire_action(R::Reveal);
+        a.tick();
+        assert!(root.join("repertoire-progress-v1.json").is_file());
+        assert_eq!(a.app.pos, live);
+        assert_eq!(a.app.clocks, clocks);
+        assert_eq!(a.app.workspace.text(), study);
+        assert_eq!(std::fs::read(crate::settings::settings_path()).ok(), cfg);
+        a.request(Intent::Close);
+        if a.app.repertoire.confirm.is_some() {
+            a.repertoire_action(R::DiscardProgress);
+            a.tick();
+        }
+        if a.modal.is_some() {
+            a.resolve(Decision::Cancel);
+            assert!(!a.close_ready);
+            a.request(Intent::Close);
+            a.resolve(Decision::Discard);
+        }
+        let until = Instant::now() + Duration::from_secs(10);
+        while !a.finish_close() {
+            a.tick();
+            assert!(Instant::now() < until);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+    #[test]
+    fn all_preference_actions_share_existing_values_without_poc_settings_writes() {
+        use crate::{i18n::Language, preference_ui::*};
+        let mut a = NativeAdapter::new(true);
+        let before = std::fs::read(crate::settings::settings_path()).ok();
+        let items: Vec<_> = DISPLAY_PREFERENCES
+            .into_iter()
+            .chain(BEHAVIOR_PREFERENCES)
+            .chain(CLOCK_PREFERENCES)
+            .collect();
+        assert_eq!(items.len(), 24);
+        for lang in Language::ALL {
+            for item in &items {
+                assert!(!preference_label(*item, lang).is_empty());
+                for (i, (label, action)) in preference_options(*item, &a.app.settings, lang)
+                    .into_iter()
+                    .enumerate()
+                {
+                    assert!(!label.is_empty());
+                    a.dispatch(action);
+                    assert_eq!(preference_selected_index(*item, &a.app.settings), i);
+                }
+            }
+        }
+        assert_eq!(std::fs::read(crate::settings::settings_path()).ok(), before);
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Intent {
     Start,
@@ -281,6 +459,7 @@ pub(crate) struct NativeAdapter {
     pub(crate) close_ready: bool,
     pub(crate) poc: bool,
     close_after_tasks: bool,
+    after_repertoire_guard: Option<Intent>,
 }
 
 impl NativeAdapter {
@@ -311,6 +490,7 @@ impl NativeAdapter {
             close_ready: false,
             poc,
             close_after_tasks: false,
+            after_repertoire_guard: None,
         }
     }
 
@@ -321,6 +501,8 @@ impl NativeAdapter {
             self.app.replay_view(&mut view);
         }
         self.app.opening_view(&mut view);
+        self.app.puzzle_view(&mut view);
+        self.app.repertoire_view(&mut view);
         view
     }
 
@@ -331,7 +513,8 @@ impl NativeAdapter {
         // Once that intent requests Quit, route it through the native close
         // guard as well so an active game still gets its existing save prompt.
         if self.app.take_exit_requested() {
-            self.request(Intent::Close);
+            let intent = self.after_repertoire_guard.take().unwrap_or(Intent::Close);
+            self.request(intent);
             return;
         }
         if self.modal.is_some() || self.close_ready {
@@ -341,10 +524,13 @@ impl NativeAdapter {
         self.app.poll_library();
         self.app.poll_opening();
         self.app.poll_review();
+        self.app.poll_puzzles();
+        self.app.poll_repertoire();
         if self.close_after_tasks && !self.app.library.busy() && !self.app.opening.busy() {
             self.close_after_tasks = false;
             self.request(Intent::Close);
         }
+        self.app.tick_clock();
         self.app.tick_replay_at(Instant::now());
         self.app.poll_ai();
         self.app.poll_hint();
@@ -383,6 +569,26 @@ impl NativeAdapter {
         self.app.poll_analysis();
     }
 
+    pub(crate) fn puzzle_action(&mut self, action: crate::puzzle_app::Action) {
+        if action == crate::puzzle_app::Action::Back {
+            self.app.puzzles.cancel();
+        }
+        self.app.handle_puzzle_action(action);
+    }
+
+    pub(crate) fn repertoire_action(&mut self, action: crate::repertoire_app::Action) {
+        if action == crate::repertoire_app::Action::KeepEdit {
+            self.after_repertoire_guard = None;
+        }
+        self.app.handle_repertoire_action(action);
+        if self.app.screen == Screen::Repertoire {
+            self.app.cancel_review();
+            self.app.cancel_analysis();
+            self.app.analysis.panel = false;
+            self.app.review.panel = false;
+        }
+    }
+
     /// Called only by the native window owner. Authorization and cleanup are
     /// separate: a cancelled/failed save must never close an engine or window.
     pub(crate) fn finish_close(&mut self) -> bool {
@@ -391,7 +597,9 @@ impl NativeAdapter {
         }
         self.app.invalidate_searches();
         self.app.cancel_review();
-        self.app.poll_analysis_shutdown()
+        let puzzles = self.app.puzzles.shutdown(std::time::Duration::ZERO);
+        let repertoire = self.app.repertoire.shutdown(std::time::Duration::ZERO);
+        self.app.poll_analysis_shutdown() && puzzles && repertoire
     }
 
     fn dispatch_ephemeral(&mut self, action: UiAction) {
@@ -400,7 +608,10 @@ impl NativeAdapter {
         // call the exact shared implementation and have no autosave destination.
         match action {
             UiAction::SetDifficulty(depth) => self.app.settings.ai_depth = depth.clamp(1, 5),
-            UiAction::SetResolution(resolution) => self.app.settings.resolution = resolution,
+            UiAction::SetResolution(resolution) => {
+                self.app.settings.resolution = resolution;
+                self.app.window_resize_requested = Some(resolution);
+            }
             UiAction::SetFps(fps) => self.app.settings.fps = fps,
             UiAction::SetTheme(theme) => self.app.settings.theme = theme,
             UiAction::SetLanguage(language) => self.app.settings.language = language,
@@ -422,6 +633,14 @@ impl NativeAdapter {
         if self.close_ready {
             return;
         }
+        if self
+            .app
+            .defer_repertoire_loss(crate::advanced_app::Intent::Quit)
+        {
+            self.after_repertoire_guard.get_or_insert(intent);
+            return;
+        }
+        self.after_repertoire_guard = None;
         if intent == Intent::Close && self.app.opening.busy() {
             self.app.opening.cancel();
             self.close_after_tasks = true;
@@ -584,6 +803,10 @@ impl NativeAdapter {
     }
 
     fn perform(&mut self, intent: Intent) {
+        if self.app.screen == Screen::Puzzle {
+            self.app.finish_puzzle();
+            self.app.puzzles.cancel();
+        }
         self.app.cancel_review();
         self.app.opening.cancel();
         match intent {
@@ -610,6 +833,21 @@ impl NativeAdapter {
 
     #[cfg(feature = "gpui")]
     pub(crate) fn flipped(&self) -> bool {
+        if self.app.screen == Screen::Puzzle {
+            return self
+                .app
+                .puzzles
+                .session
+                .as_ref()
+                .is_some_and(|s| s.solver() == Color::Black);
+        }
+        if self.app.screen == Screen::Repertoire {
+            return self
+                .app
+                .repertoire
+                .book()
+                .is_some_and(|b| b.side.color() == Color::Black);
+        }
         self.app.settings.flip_for_black && self.app.ai_mode == Some(Color::White)
     }
 }

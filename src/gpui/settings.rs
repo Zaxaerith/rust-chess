@@ -136,49 +136,23 @@ impl Studio {
                 })
                 .collect(),
         ));
-        let labels = if is_chinese(s.language) {
-            ["棋钟", "坐标", "合法落点", "走棋动画", "走棋确认", "预走棋"]
-        } else {
-            [
-                "Chess clock",
-                "Coordinates",
-                "Legal targets",
-                "Move animation",
-                "Confirm move",
-                "Premoves",
-            ]
+        use crate::preference_ui::{
+            BEHAVIOR_PREFERENCES, CLOCK_PREFERENCES, DISPLAY_PREFERENCES, preference_label,
+            preference_options, preference_selected_index,
         };
-        let values = [
-            s.board.chess_clock_enabled,
-            s.board.coordinates,
-            s.board.piece_destinations,
-            s.board.piece_animation,
-            s.board.move_confirmation,
-            s.board.premoves,
-        ];
-        let items = [
-            PreferenceItem::ChessClockEnabled,
-            PreferenceItem::Coordinates,
-            PreferenceItem::PieceDestinations,
-            PreferenceItem::PieceAnimation,
-            PreferenceItem::MoveConfirmation,
-            PreferenceItem::Premoves,
-        ];
         form = form.child(section(
-            if is_chinese(s.language) {
-                "对局与显示"
-            } else {
-                "Game & display"
-            },
-            items
-                .into_iter()
+            tr.resolution,
+            self.adapter
+                .app
+                .resolutions
+                .iter()
                 .enumerate()
                 .map(|(i, v)| {
                     self.button(
-                        ("preference", i),
-                        format!("{} · {}", labels[i], if values[i] { "✓" } else { "—" }),
-                        Command::Action(UiAction::SetPreference(v, usize::from(!values[i]))),
-                        values[i],
+                        ("resolution", i),
+                        format!("{} × {}", v.0, v.1),
+                        Command::Action(UiAction::SetResolution(*v)),
+                        s.resolution == *v,
                         true,
                         cx,
                     )
@@ -187,6 +161,89 @@ impl Studio {
                 })
                 .collect(),
         ));
+        form = form.child(section(
+            tr.refresh_rate,
+            self.adapter
+                .app
+                .refreshes
+                .iter()
+                .enumerate()
+                .map(|(i, v)| {
+                    self.button(
+                        ("fps", i),
+                        format!("{} Hz", v),
+                        Command::Action(UiAction::SetFps(*v)),
+                        s.fps == *v,
+                        true,
+                        cx,
+                    )
+                    .outline()
+                    .into_any_element()
+                })
+                .collect(),
+        ));
+        form = form.child(section(
+            tr.board_skin,
+            vec![
+                self.button(
+                    "flip-black",
+                    if s.flip_for_black {
+                        tr.flip_on
+                    } else {
+                        tr.flip_off
+                    },
+                    Command::Action(UiAction::SetFlipForBlack(!s.flip_for_black)),
+                    s.flip_for_black,
+                    true,
+                    cx,
+                )
+                .outline()
+                .into_any_element(),
+            ],
+        ));
+        for (group, items) in [
+            (&DISPLAY_PREFERENCES[2..], 0usize),
+            (&BEHAVIOR_PREFERENCES[..], 1usize),
+            (&CLOCK_PREFERENCES[..], 2usize),
+        ] {
+            let mut rows = div().flex().flex_col().gap_2();
+            for (row, item) in group.iter().enumerate() {
+                let selected = preference_selected_index(*item, &s);
+                rows = rows.child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .items_center()
+                        .gap_2()
+                        .child(
+                            div()
+                                .w(px(210.))
+                                .max_w_full()
+                                .child(preference_label(*item, s.language)),
+                        )
+                        .children(
+                            preference_options(*item, &s, s.language)
+                                .into_iter()
+                                .enumerate()
+                                .map(|(i, (label, a))| {
+                                    self.button(
+                                        SharedString::from(format!("pref-{items}-{row}-{i}")),
+                                        label
+                                            .trim_start_matches("[x] ")
+                                            .trim_start_matches("[ ] ")
+                                            .to_string(),
+                                        Command::Action(a),
+                                        i == selected,
+                                        true,
+                                        cx,
+                                    )
+                                    .outline()
+                                }),
+                        ),
+                );
+            }
+            form = form.child(div().py_2().child(rows));
+        }
         div()
             .id("settings-scroll")
             .size_full()

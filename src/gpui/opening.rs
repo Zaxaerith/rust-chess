@@ -62,6 +62,14 @@ impl Studio {
             true,
             cx,
         ));
+        tools = tools.child(self.button(
+            "repertoire-opening",
+            crate::repertoire_ui::words(app.settings.language)[41],
+            Command::Repertoire(crate::repertoire_app::Action::FromOpening),
+            false,
+            o.cursor > 0,
+            cx,
+        ));
         if !wide {
             tools = tools.child(self.button(
                 "opening-pane",

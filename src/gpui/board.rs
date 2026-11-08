@@ -11,6 +11,14 @@ impl Studio {
         let (light, dark) = view.settings.board_style.squares(&p);
         let cell = side / 8.;
         let dragging = self.is_dragging();
+        let checked = if view.settings.board.board_highlights
+            && view.board_override.is_none()
+            && view.pos.is_check()
+        {
+            view.pos.board().king_of(view.pos.turn())
+        } else {
+            None
+        };
         let mut board = div()
             .relative()
             .size(px(side))
@@ -38,6 +46,9 @@ impl Studio {
                     .items_center()
                     .justify_center()
                     .bg(rgb(color))
+                    .when(checked == Some(sq), |d| {
+                        d.border_3().border_color(rgb(p.check_ring))
+                    })
                     .cursor_pointer()
                     .hover(|d| d.bg(rgb(color).opacity(0.82)))
                     .when(view.selected == Some(sq), |d| {
@@ -47,12 +58,13 @@ impl Studio {
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |this, event: &MouseDownEvent, _, cx| {
-                            if this.adapter.modal.is_none()
-                                && !matches!(
-                                    this.adapter.app.screen,
-                                    Screen::Replay | Screen::Opening
-                                )
-                            {
+                            if command_allowed(
+                                &this.adapter,
+                                Command::Action(UiAction::PointerDown(sq)),
+                            ) && !matches!(
+                                this.adapter.app.screen,
+                                Screen::Replay | Screen::Opening
+                            ) {
                                 this.pointer = event.position;
                                 this.drag_anchor = Some(event.position);
                                 this.adapter.dispatch(UiAction::PointerDown(sq));
@@ -96,12 +108,19 @@ impl Studio {
                         );
                     }
                 }
-                if view.settings.board.piece_destinations && view.legal_targets.contains(&sq) {
+                if view.settings.board.piece_destinations
+                    && view.legal_targets.contains(&sq)
+                    && view.settings.board.drag_target != crate::preferences::DragTarget::None
+                {
                     tile = tile.child(
                         div()
                             .absolute()
                             .size(px(cell * 0.21))
-                            .rounded_full()
+                            .when(
+                                view.settings.board.drag_target
+                                    == crate::preferences::DragTarget::Circle,
+                                |d| d.rounded_full(),
+                            )
                             .bg(rgba(0x22222266)),
                     );
                 }
@@ -164,7 +183,13 @@ impl Studio {
                     .child(crate::analysis_board::score_label(view.analysis.score)),
             );
         }
-        if let Some((from, to)) = view.analysis.arrow {
+        if let Some((from, to)) = view.analysis.arrow.or_else(|| {
+            if view.screen == Screen::Game {
+                view.suggestion.as_ref().map(|(from, to, _)| (*from, *to))
+            } else {
+                None
+            }
+        }) {
             let local = BoardGeometry {
                 left: 0.,
                 top: 0.,

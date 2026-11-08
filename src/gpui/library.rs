@@ -45,6 +45,14 @@ impl Studio {
             !l.busy(),
             cx,
         ));
+        tools = tools.child(self.button(
+            "repertoire-library",
+            crate::repertoire_ui::words(self.adapter.app.settings.language)[41],
+            Command::Repertoire(crate::repertoire_app::Action::FromLibrary),
+            false,
+            !l.busy() && l.selected.is_some(),
+            cx,
+        ));
         if l.busy() {
             tools = tools.child(self.button(
                 "cancel-import",

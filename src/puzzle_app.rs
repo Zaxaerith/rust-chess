@@ -57,6 +57,7 @@ type WorkerResult = Result<puzzle_store::Imported, String>;
 struct Task {
     join: JoinHandle<WorkerResult>,
     cancel: Arc<AtomicBool>,
+    root: PathBuf,
 }
 pub struct Puzzles {
     pub bank: Vec<Arc<Validated>>,
@@ -129,6 +130,11 @@ impl Puzzles {
     }
     pub fn busy(&self) -> bool {
         self.task.is_some()
+    }
+    pub fn cancel(&self) {
+        if let Some(t) = &self.task {
+            t.cancel.store(true, Ordering::Relaxed);
+        }
     }
     pub fn select_next(&mut self, now: Instant) {
         let (lo, hi) = RANGES[self.difficulty];
@@ -256,6 +262,7 @@ impl App {
             return Err("Puzzle worker already running".into());
         }
         let root = self.puzzle_root()?;
+        let task_root = root.clone();
         self.puzzles.notice = None;
         if !self.puzzles.progress_error {
             self.puzzles.error = None;
@@ -280,7 +287,11 @@ impl App {
                 })
             }
         });
-        self.puzzles.task = Some(Task { join, cancel });
+        self.puzzles.task = Some(Task {
+            join,
+            cancel,
+            root: task_root,
+        });
         Ok(())
     }
     pub(crate) fn poll_puzzles(&mut self) {
@@ -291,7 +302,15 @@ impl App {
             .is_some_and(|t| t.join.is_finished())
         {
             let task = self.puzzles.task.take().unwrap();
-            match task.join.join() {
+            let cancelled = task.cancel.load(Ordering::Relaxed);
+            let current = self.puzzle_root().ok().as_ref() == Some(&task.root);
+            let result = task.join.join();
+            if cancelled || !current {
+                self.puzzles.notice =
+                    Some(crate::puzzle_ui::words(self.settings.language)[12].into());
+                return;
+            }
+            match result {
                 Ok(Ok(out)) => {
                     self.puzzles.bank = out.bank;
                     if self.puzzles.session.is_none() {

@@ -669,3 +669,20 @@ pub fn draw(
     );
     c.actions
 }
+
+/// Same Next action, with its existing skip semantics made explicit while unsolved.
+pub(crate) fn skip_label(lang: Language) -> &'static str {
+    match lang {
+        Language::Chinese => "跳过本题",
+        Language::TraditionalChinese => "跳過本題",
+        Language::English => "Skip puzzle",
+        Language::French => "Passer",
+        Language::Spanish => "Saltar",
+        Language::Latin => "Omitte",
+        Language::Japanese => "問題をスキップ",
+        Language::Korean => "문제 건너뛰기",
+        Language::German => "Überspringen",
+        Language::Italian => "Salta",
+        Language::Russian => "Пропустить",
+    }
+}

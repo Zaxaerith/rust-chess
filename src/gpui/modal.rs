@@ -5,7 +5,7 @@ impl Studio {
         let s = self.adapter.app.settings;
         let tr = s.language.text();
         let t = Tokens::new(s.theme);
-        let zh = is_chinese(s.language);
+        let text = |zh, tw, en| crate::preference_ui::localized(s.language, zh, tw, en);
         let title: String;
         let mut detail = String::new();
         let mut buttons = Vec::new();
@@ -14,7 +14,12 @@ impl Studio {
                 Modal::Resume => {
                     title = crate::records_ui::label(s.language, crate::records_ui::Text::Resume)
                         .into();
-                    detail=if zh{"检测到未完成的对局。恢复原有棋局，或明确放弃后开始新局。"}else{"An unfinished game is available. Restore it or explicitly discard it before starting a new game."}.into();
+                    detail = text(
+                        "恢复未完成的对局，或明确放弃后开始新局。",
+                        "恢復未完成的對局，或明確放棄後開始新局。",
+                        "Restore the unfinished game or explicitly discard it to start a new game.",
+                    )
+                    .into();
                     buttons.push(
                         self.button(
                             "resume",
@@ -50,21 +55,13 @@ impl Studio {
                     );
                 }
                 Modal::Confirm(_) => {
-                    title = if zh {
-                        "保存当前对局？"
-                    } else {
-                        "Save the current game?"
-                    }
-                    .into();
-                    detail=if zh{"保存成功后继续；放弃将明确丢弃当前未保存状态；取消则留在当前窗口。"}else{"Continue after saving, explicitly discard unsaved changes, or cancel to stay here."}.into();
+                    title =
+                        text("保存当前对局？", "儲存目前對局？", "Save the current game?").into();
+                    detail=text("保存成功后继续；放弃未保存内容，或取消以留在当前窗口。","儲存成功後繼續；放棄未儲存內容，或取消以留在目前視窗。","Save successfully to continue, discard unsaved changes, or cancel to stay here.").into();
                     buttons.push(
                         self.button(
                             "save",
-                            if zh {
-                                "保存并继续"
-                            } else {
-                                "Save and continue"
-                            },
+                            text("保存并继续", "儲存並繼續", "Save and continue"),
                             Command::Decide(Decision::Save),
                             true,
                             true,
@@ -75,7 +72,7 @@ impl Studio {
                     buttons.push(
                         self.button(
                             "discard",
-                            if zh { "放弃" } else { "Discard" },
+                            text("放弃", "放棄", "Discard"),
                             Command::Decide(Decision::Discard),
                             false,
                             true,
@@ -131,7 +128,7 @@ impl Studio {
                 )
                 .into_any_element(),
             );
-        } else if self.adapter.app.promotion.is_some() {
+        } else if self.adapter.view().promotion.is_some() {
             title = tr.promotion.into();
             for (i, (role, name)) in [
                 (Role::Queen, tr.queen),
@@ -155,11 +152,11 @@ impl Studio {
                 );
             }
         } else if self.adapter.app.pending_move.is_some() {
-            title = if zh { "确认走棋" } else { "Confirm move" }.into();
+            title = text("确认走棋", "確認走棋", "Confirm move").into();
             buttons.push(
                 self.button(
                     "confirm-move",
-                    if zh { "确认" } else { "Confirm" },
+                    text("确认", "確認", "Confirm"),
                     Command::Action(UiAction::ConfirmMove),
                     true,
                     true,

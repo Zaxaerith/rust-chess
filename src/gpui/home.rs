@@ -76,6 +76,23 @@ impl Studio {
             true,
             cx,
         ));
+        actions = actions
+            .child(self.button(
+                "puzzle-home",
+                crate::puzzle_ui::words(s.language)[0],
+                Command::Puzzle(crate::puzzle_app::Action::Enter),
+                false,
+                true,
+                cx,
+            ))
+            .child(self.button(
+                "repertoire-home",
+                crate::repertoire_ui::words(s.language)[0],
+                Command::Repertoire(crate::repertoire_app::Action::Enter),
+                false,
+                true,
+                cx,
+            ));
         div()
             .id("home-scroll")
             .size_full()

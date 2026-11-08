@@ -13,6 +13,10 @@ impl Studio {
             .unwrap_or_default();
     }
     pub(super) fn sync_note(&mut self, cx: &App) {
+        if let Some(input) = &mut self.adapter.app.repertoire.input {
+            input.text = self.note_input.read(cx).value().to_string();
+            input.cursor = input.text.len();
+        }
         if let Some(e) = &mut self.adapter.app.advanced.editor {
             e.text = self.note_input.read(cx).value().to_string();
             e.cursor = e.text.len();

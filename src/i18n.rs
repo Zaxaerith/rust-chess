@@ -1,3 +1,4 @@
+mod desktop;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Language {
     Chinese,
@@ -28,6 +29,9 @@ impl Language {
         Language::Russian,
     ];
 
+    pub(crate) fn desktop_word(self, english: &'static str) -> &'static str {
+        desktop::word(self, english)
+    }
     pub fn key(self) -> &'static str {
         match self {
             Language::Chinese => "zh-CN",

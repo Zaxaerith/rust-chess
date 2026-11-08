@@ -15,8 +15,28 @@ impl Render for Studio {
             || self.adapter.app.library.remove.is_some()
             || self.adapter.app.workspace.promotion.is_some()
             || self.adapter.app.promotion.is_some()
-            || self.adapter.app.pending_move.is_some();
-        let modal_kind = if self.adapter.app.advanced.pending.is_some() {
+            || self.adapter.app.pending_move.is_some()
+            || self.adapter.app.repertoire.modal()
+            || self.adapter.app.repertoire.promotion.is_some()
+            || self.adapter.app.puzzles.promotion.is_some()
+            || self.training_details
+            || self.game_files
+            || self.adapter.app.records.fen_input.is_some();
+        let modal_kind = if self.adapter.modal.is_some() {
+            10
+        } else if self.adapter.app.records.fen_input.is_some() {
+            8
+        } else if self.game_files {
+            9
+        } else if self.adapter.app.repertoire.confirm.is_some() {
+            4
+        } else if self.adapter.app.repertoire.input.is_some() {
+            5
+        } else if self.adapter.app.repertoire.pending_backup.is_some() {
+            6
+        } else if self.training_details {
+            7
+        } else if self.adapter.app.advanced.pending.is_some() {
             1
         } else if self.adapter.app.advanced.editor.is_some() {
             2
@@ -28,11 +48,18 @@ impl Render for Studio {
         if dialog_active != self.had_dialog || modal_kind != self.modal_kind {
             self.modal_kind = modal_kind;
             if dialog_active {
-                if self.adapter.app.advanced.editor.is_some()
-                    && self.adapter.app.advanced.pending.is_none()
+                if self.adapter.modal.is_none()
+                    && ((self.adapter.app.advanced.editor.is_some()
+                        && self.adapter.app.advanced.pending.is_none())
+                        || (self.adapter.app.repertoire.input.is_some()
+                            && self.adapter.app.repertoire.confirm.is_none()))
                 {
                     self.note_input
                         .update(cx, |state, cx| state.focus(window, cx));
+                } else if self.adapter.modal.is_none()
+                    && self.adapter.app.records.fen_input.is_some()
+                {
+                    self.text_input.update(cx, |s, cx| s.focus(window, cx));
                 } else {
                     self.dialog_focus.focus(window, cx);
                 }
@@ -63,6 +90,10 @@ impl Render for Studio {
                     "home-nav",
                     if screen == Screen::Replay {
                         crate::records_ui::label(s.language, crate::records_ui::Text::Back)
+                    } else if screen == Screen::Puzzle {
+                        crate::puzzle_ui::words(s.language)[1]
+                    } else if screen == Screen::Repertoire {
+                        crate::repertoire_ui::words(s.language)[7]
                     } else if screen == Screen::Opening {
                         crate::opening_ui::words(s.language)[7]
                     } else if screen == Screen::PositionWorkspace {
@@ -72,6 +103,10 @@ impl Render for Studio {
                     },
                     if screen == Screen::Replay {
                         Command::Record(crate::records_ui::Action::Back)
+                    } else if screen == Screen::Puzzle {
+                        Command::Puzzle(crate::puzzle_app::Action::Back)
+                    } else if screen == Screen::Repertoire {
+                        Command::Repertoire(crate::repertoire_app::Action::Back)
                     } else if screen == Screen::Opening {
                         Command::Opening(crate::opening_app::Action::Back)
                     } else if screen == Screen::PositionWorkspace {
@@ -122,6 +157,24 @@ impl Render for Studio {
                 cx,
             ));
         }
+        if width < PANEL_BREAKPOINT
+            && (screen == Screen::Puzzle
+                || (screen == Screen::Repertoire
+                    && self.adapter.app.repertoire.page != crate::repertoire_app::Page::Home))
+        {
+            header = header.child(self.tool_button(
+                "training-panel-toggle",
+                if screen == Screen::Puzzle {
+                    crate::puzzle_ui::words(s.language)[0]
+                } else {
+                    crate::repertoire_ui::words(s.language)[0]
+                },
+                IconName::PanelRight,
+                Command::TrainingPane,
+                true,
+                cx,
+            ));
+        }
         if screen != Screen::Settings && screen != Screen::PositionWorkspace {
             header = header.child(self.tool_button(
                 "settings-nav",
@@ -139,6 +192,8 @@ impl Render for Studio {
             Screen::Replay => self.replay_page(width, height, cx),
             Screen::Library => self.library_page(cx),
             Screen::Opening => self.opening_page(width, height, cx),
+            Screen::Puzzle => self.puzzle_page(width, height, cx),
+            Screen::Repertoire => self.repertoire_page(width, height, cx),
             _ => self.home(cx),
         };
         let message = self
@@ -151,13 +206,12 @@ impl Render for Studio {
             .or(self.adapter.app.records.message.as_ref())
             .cloned()
             .unwrap_or_else(|| {
-                let mut text = if screen == Screen::Game
-                    && BoardGeometry::for_workspace(width, height, self.panel).compact
-                {
-                    crate::ui_model::status_text(&self.adapter.view())
-                } else {
-                    String::new()
-                };
+                let mut text =
+                    if screen == Screen::Game && self.pointer_geometry(width, height).compact {
+                        crate::ui_model::status_text(&self.adapter.view())
+                    } else {
+                        String::new()
+                    };
                 if self.adapter.poc {
                     if !text.is_empty() {
                         text.push_str(" · ");
@@ -186,7 +240,7 @@ impl Render for Studio {
                 MouseButton::Left,
                 cx.listener(move |this, event: &MouseUpEvent, _, cx| {
                     if this.drag_anchor.take().is_some() {
-                        let geometry = BoardGeometry::for_workspace(width, height, this.panel);
+                        let geometry = this.pointer_geometry(width, height);
                         let flipped = if this.adapter.app.screen == Screen::PositionWorkspace {
                             this.adapter.app.workspace.flipped
                         } else {
@@ -215,6 +269,33 @@ impl Render for Studio {
                 if event.keystroke.key == "escape" {
                     if this.adapter.modal.is_some() {
                         this.command(Command::Decide(Decision::Cancel), window, cx);
+                    } else if this.adapter.app.records.fen_input.is_some() {
+                        this.command(
+                            Command::Record(crate::records_ui::Action::Cancel),
+                            window,
+                            cx,
+                        );
+                    } else if this.game_files {
+                        this.command(Command::GameFiles, window, cx);
+                    } else if this.adapter.app.repertoire.modal() {
+                        use crate::repertoire_app::{Action as R, Confirm};
+                        let a = if this.adapter.app.repertoire.confirm.is_some() {
+                            if matches!(
+                                this.adapter.app.repertoire.confirm,
+                                Some(Confirm::Leave | Confirm::Progress)
+                            ) {
+                                R::KeepEdit
+                            } else {
+                                R::CancelRemove
+                            }
+                        } else if this.adapter.app.repertoire.input.is_some() {
+                            R::CancelText
+                        } else {
+                            R::CancelImport
+                        };
+                        this.command(Command::Repertoire(a), window, cx);
+                    } else if this.training_details {
+                        this.command(Command::DismissDetails, window, cx);
                     } else if this.adapter.app.advanced.pending.is_some() {
                         this.command(
                             Command::Advanced(crate::advanced_app::Action::CancelExit),
@@ -295,11 +376,13 @@ impl Render for Studio {
         if let Some(guard) = self.replay_guard(cx) {
             root = root.child(guard);
         }
-        let drag_source = if screen == Screen::PositionWorkspace {
-            self.adapter.app.workspace.dragging
-        } else {
-            self.adapter.app.dragging_from
-        };
+        if let Some(dialog) = self.records_dialog(cx) {
+            root = root.child(dialog);
+        }
+        if let Some(dialog) = self.training_dialog(cx) {
+            root = root.child(dialog);
+        }
+        let drag_source = view.dragging_from;
         let drag_board = view
             .board_override
             .as_ref()
@@ -309,7 +392,12 @@ impl Render for Studio {
             && let Some(from) = drag_source
             && let Some(piece) = drag_board.piece_at(from)
         {
-            let side = BoardGeometry::for_workspace(width, height, self.panel).side / 8.;
+            let side = self.pointer_geometry(width, height).side / 8.
+                * if view.settings.board.magnify_dragged_piece {
+                    1.18
+                } else {
+                    1.
+                };
             root = root.child(
                 div()
                     .absolute()
@@ -351,11 +439,16 @@ pub(super) fn run(poc: bool) {
                 async {}
             })
             .detach();
+            let adapter = NativeAdapter::new(poc);
+            let resolution = adapter.app.settings.resolution;
             gpui_kit::open_window(
                 WindowOptions {
                     window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
                         None,
-                        size(px(1280.), px(720.)),
+                        size(
+                            px(resolution.0.max(640) as f32),
+                            px(resolution.1.max(480) as f32),
+                        ),
                         cx,
                     ))),
                     window_min_size: Some(size(px(640.), px(480.))),
@@ -366,7 +459,7 @@ pub(super) fn run(poc: bool) {
                     ..Default::default()
                 },
                 cx,
-                |window, cx| cx.new(|cx| Studio::new(poc, window, cx)),
+                |window, cx| cx.new(|cx| Studio::new(adapter, window, cx)),
             )
             .expect("GPUI window initialization failed");
             cx.activate(true);

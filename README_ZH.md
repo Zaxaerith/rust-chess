@@ -1,5 +1,24 @@
 # RUST CHESS
 
+<p align="center"><img src="docs/media/banner.svg" alt="RUST CHESS" width="100%"></p>
+
+<p align="center"><img src="assets/app-icon.png" alt="Rust Chess application icon" width="48"> <strong>Rust 原生桌面国际象棋客户端，支持对局、研究与分析。</strong></p>
+
+<p align="center">
+  <a href="https://github.com/Zaxaerith/rust-chess/releases/latest"><img alt="Published release" src="https://img.shields.io/github/v/release/Zaxaerith/rust-chess?style=flat-square"></a>
+  <a href="https://github.com/Zaxaerith/rust-chess/actions/workflows/build.yml"><img alt="CI" src="https://github.com/Zaxaerith/rust-chess/actions/workflows/build.yml/badge.svg?branch=main"></a>
+  <a href="LICENSE"><img alt="Code license: GPL-3.0-or-later" src="https://img.shields.io/badge/code%20license-GPL--3.0--or--later-506779?style=flat-square"></a>
+  <img alt="Rust" src="https://img.shields.io/badge/language-Rust-b7410e?style=flat-square&amp;logo=rust">
+  <img alt="Target platform" src="https://img.shields.io/badge/platform-Windows%2011%20x64-0078D4?style=flat-square">
+  <img alt="GPUI" src="https://img.shields.io/badge/frontend-GPUI-60766b?style=flat-square">
+</p>
+<p align="center"><a href="https://github.com/Zaxaerith/rust-chess/releases/latest"><strong>下载已发布版本</strong></a> · <a href="https://github.com/Zaxaerith/rust-chess/releases">发行记录</a> · <a href="https://github.com/Zaxaerith/rust-chess/issues">反馈问题</a></p>
+<p align="center">GPUI · PGN/FEN · UCI 分析 · 局面编辑 · 习题训练</p>
+
+GitHub 已发布 v0.3.0；下文保留源码内的历史 RC 交付说明，下载包以 Releases 为准。
+
+---
+
 [English](README.md)
 
 Rust Chess 是 Rust 原生桌面国际象棋客户端。**v0.3.0 当前为未发布 RC**，GPUI 已成为唯一正式前端。M0–M4 界面迁移已结束，M4-A/B/C 已获用户人工验收，收敛后的正式 EXE 仍需本轮 RC 验收。[M5 交付记录](docs/GPUI_M5_v0.3.0.md)。

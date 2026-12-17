@@ -1,5 +1,24 @@
 # RUST CHESS
 
+<p align="center"><img src="docs/media/banner.svg" alt="RUST CHESS" width="100%"></p>
+
+<p align="center"><img src="assets/app-icon.png" alt="Rust Chess application icon" width="48"> <strong>Native Rust desktop chess for playing, studying and analysis.</strong></p>
+
+<p align="center">
+  <a href="https://github.com/Zaxaerith/rust-chess/releases/latest"><img alt="Published release" src="https://img.shields.io/github/v/release/Zaxaerith/rust-chess?style=flat-square"></a>
+  <a href="https://github.com/Zaxaerith/rust-chess/actions/workflows/build.yml"><img alt="CI" src="https://github.com/Zaxaerith/rust-chess/actions/workflows/build.yml/badge.svg?branch=main"></a>
+  <a href="LICENSE"><img alt="Code license: GPL-3.0-or-later" src="https://img.shields.io/badge/code%20license-GPL--3.0--or--later-506779?style=flat-square"></a>
+  <img alt="Rust" src="https://img.shields.io/badge/language-Rust-b7410e?style=flat-square&amp;logo=rust">
+  <img alt="Target platform" src="https://img.shields.io/badge/platform-Windows%2011%20x64-0078D4?style=flat-square">
+  <img alt="GPUI" src="https://img.shields.io/badge/frontend-GPUI-60766b?style=flat-square">
+</p>
+<p align="center"><a href="https://github.com/Zaxaerith/rust-chess/releases/latest"><strong>Download published build</strong></a> · <a href="https://github.com/Zaxaerith/rust-chess/releases">Releases</a> · <a href="https://github.com/Zaxaerith/rust-chess/issues">Report an issue</a></p>
+<p align="center">GPUI · PGN/FEN · UCI analysis · Position editor · Puzzle training</p>
+
+GitHub lists v0.3.0 as a published release; the historical RC delivery notes below are retained. See Releases for distributed builds.
+
+---
+
 [简体中文](README_ZH.md)
 
 Rust Chess is a native Rust desktop chess application. **v0.3.0 is an unreleased Release Candidate**: GPUI is now the only application frontend. M0–M4 UI migration is complete and M4-A/B/C have passed user acceptance; the final RC still needs the user's startup, compatibility and lifecycle check. [M5 delivery record](docs/GPUI_M5_v0.3.0.md).
